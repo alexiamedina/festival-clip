@@ -135,7 +135,7 @@ def random_text(rng):
     elif r < 0.8:   # made-up names, so it learns ANY word can be shown
         t = "".join(rng.choice(SYL) for _ in range(rng.randint(1, 3)))
         if rng.random() < 0.3: t += " " + "".join(rng.choice(SYL) for _ in range(rng.randint(1, 2)))
-    elif r < 0.9: t = str(rng.choice([2026, 4, 69, 420, 777, 100, 24, 7]))
+    elif r < 0.9: t = str(rng.choice([2026, 4, 22, 365, 777, 100, 24, 7]))
     else: t = rng.choice(TEXTS) + " " + rng.choice(["4EVER", "!!", "<3", "XO", "2026"])
     case = rng.random()
     if case < 0.6: t = t.upper()
