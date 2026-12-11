@@ -2,7 +2,7 @@
 // The trained AI will later fill in these same choices from a sentence.
 
 import { drawScene, sceneToLine, lineToScene, cleanScene, DEFAULT_SCENE,
-  EFFECTS, STYLES, BACKGROUNDS, MOVES, HAIRS, PLACES } from "./scene.js";
+  EFFECTS, STYLES, BACKGROUNDS, MOVES, HAIRS, PLACES, MINI_ME } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
 function load(key, fallback) {
@@ -123,7 +123,8 @@ export function setupDesigner({ onSend, onSaved }) {
   }
 
   // Vibes: little live previews you tap to try. Your words stay.
-  const vibes = PRESETS.map((p) => {
+  if (!MINI_ME) document.querySelectorAll(".mini-only").forEach((el) => { el.hidden = true; });
+  const vibes = PRESETS.filter((p) => MINI_ME || !/ me$/.test(p.name)).map((p) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "vibe";

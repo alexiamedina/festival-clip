@@ -4,7 +4,7 @@
 import { loadAI, design } from "./ai-designer.js";
 import { drawLook, toLine, fromLine } from "./looks.js";
 import { hasSceneAI, loadSceneAI, makeScene, setLibrary, loadExamples } from "./scene-ai.js";
-import { drawScene, sceneToLine, lineToScene } from "./scene.js";
+import { drawScene, sceneToLine, lineToScene, MINI_ME } from "./scene.js";
 import { readOutfit, wear } from "./outfit.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,7 @@ function save(key, value) {
 // Ideas for Alexia's own trained AI (scenes: words, effects, backgrounds, mini-me)
 const SCENE_IDEAS = ["ROZ invert colors fast", "PLUR in pink bubble letters with hearts", 'me dancing and "HI!"',
   "TECHNO glitchy on black", "slow wavy FISHER on a starry sky", "I LOVE ROZ rainbow text with me blowing a kiss",
-  "sparkly purple background with XOXO", "write BASS in yellow, pulsing"];
+  "sparkly purple background with XOXO", "write BASS in yellow, pulsing"].filter((s) => MINI_ME || !/\bme\b/.test(s));
 const IDEAS = ["pink bunny with hearts", "sleepy kitty", "frog dancing at a rave", "spooky ghost",
   "galaxy star", "crying cloud", "mint frog with bubbles", 'cherry saying "PLUR"'];
 
@@ -59,7 +59,7 @@ export function setupAI({ onSend, onSendScene, onEdit }) {
     $("aiSave").hidden = false;
     $("aiEdit").hidden = kind !== "scene";
     $("aiWhy").innerHTML = "";
-    (why || []).forEach((w) => {
+    (why || []).filter(Boolean).forEach((w) => {
       const li = document.createElement("li");
       li.textContent = w;
       $("aiWhy").appendChild(li);
@@ -81,7 +81,7 @@ export function setupAI({ onSend, onSendScene, onEdit }) {
         // Clothes in the sentence ("me dancing in a black tank top") dress mini-me for this scene.
         let sc = r.scene, why = explain(r);
         const o = readOutfit(prompt);
-        if (o?.said.length) {
+        if (MINI_ME && o?.said.length) {
           sc = { ...sc, ot: o.ot, op: o.op, os: o.os, av: sc.av === "none" ? "smile" : sc.av };
           why = [...why, "Outfit: " + o.said.join(", ")];
         }
@@ -124,7 +124,7 @@ export function setupAI({ onSend, onSendScene, onEdit }) {
       `Effect: ${s.fx}, ${["slow", "medium", "fast"][s.sp - 1]} (${pct("fx")} sure${lib("fx", "sp")})`,
       `Letters: ${s.st}, #${s.fg} (${pct("fg")} sure${lib("st", "fg")})`,
       `Background: ${s.bp}, #${s.bg} (${pct("bp")} sure${lib("bp", "bg")})`,
-      s.av === "none" ? `Mini me: off (${pct("av")} sure${lib("av")})` : `Mini me: ${s.av}, ${s.hr} hair (${pct("av")} sure${lib("av", "hr")})`,
+      !MINI_ME ? null : s.av === "none" ? `Mini me: off (${pct("av")} sure${lib("av")})` : `Mini me: ${s.av}, ${s.hr} hair (${pct("av")} sure${lib("av", "hr")})`,
     ];
   }
 
@@ -173,7 +173,7 @@ export function setupAI({ onSend, onSendScene, onEdit }) {
     trained = true;
     renderIdeas();
     $("aiInput").placeholder = "ROZ invert colors fast…";
-    $("aiHint").textContent = "Your own trained AI: it picks the words, effect, colors, background and mini me.";
+    $("aiHint").textContent = "Your own trained AI: it picks the words, effect, colors and background.";
     status("Your own trained AI runs right on your phone. No signal needed once it's loaded.");
   });
 

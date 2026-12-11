@@ -17,6 +17,9 @@ export const MOVES = ["none", "smile", "teeth", "ooh", "grin", "chill", "dance1"
 export const HAIRS = ["straight", "curly"];
 const OLD_MOVES = { idle: "smile", kiss: "ooh", dance: "dance1", jump: "dance2", squat: "dance3" };
 export const MAX_TEXT = 24;
+// Mini-me is hidden for now. Set this to true to bring her back everywhere
+// (the clip code still knows how to draw her).
+export const MINI_ME = false;
 const RATES = [0.6, 1, 1.6];
 const FLASH_HZ = [1, 2, 3];   // invert: never more than 3 flashes a second (seizure safety)
 
@@ -36,7 +39,7 @@ export function cleanScene(s = {}) {
     st: STYLES.includes(s.st) ? s.st : d.st,
     fg: hex(s.fg, d.fg), ac: hex(s.ac, d.ac), bg: hex(s.bg, d.bg), b2: hex(s.b2, d.b2),
     bp: BACKGROUNDS.includes(s.bp) ? s.bp : d.bp,
-    av: MOVES.includes(s.av) ? s.av : (OLD_MOVES[s.av] ?? d.av),
+    av: !MINI_ME ? "none" : MOVES.includes(s.av) ? s.av : (OLD_MOVES[s.av] ?? d.av),
     hr: HAIRS.includes(s.hr) ? s.hr : d.hr,
     mp: PLACES.includes(s.mp) ? s.mp : d.mp,
     ot: hex(s.ot, ""), op: hex(s.op, ""), os: hex(s.os, ""),   // today's outfit ("" = her original)

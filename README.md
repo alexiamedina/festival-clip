@@ -11,12 +11,12 @@ It knows who's playing, shows whatever you type, and works with no signal. No cl
 
 <p>
   <img src="docs/media/bunny-face-preview.gif" height="190" alt="Idle bunny face on the clip">
-  <img src="docs/media/scenes-preview.gif" height="190" alt="Text scenes on the clip, with my pixel avatar">
+  <img src="docs/media/scenes-preview.gif" height="190" alt="Text scenes on the clip">
 </p>
 
 - **Follows the lineup.** Load a festival schedule and the clip switches to each artist's look as their set starts, on its own, even with your phone locked in your pocket.
 - **Knows your stage.** The app uses GPS to find the nearest stage and sends that stage's lineup.
-- **Shows anything you type.** Type *"ROZ invert colors fast"* and a small AI model on the phone builds the whole scene: words, text effect, speed, colors, background and a pixel avatar of me.
+- **Shows anything you type.** Type *"ROZ invert colors fast"* and a small AI model on the phone builds the whole scene: the words, text effect, speed, colors and background.
 - **Shows its battery.** The clip reports its charge over Bluetooth, and the app shows the percent and a rough time left.
 - **Sleeps when nothing's on.** Between sets it shows a blinking, dozing pixel bunny face.
 
@@ -66,7 +66,7 @@ So there is no backend. The schedule logic, the AI and the rendering all run on 
  │                                                    │          │                         │
  │  "ROZ invert colors fast"                          │          │  scene.h renders:       │
  │     │ MiniLM-L6 (int8, wasm) → word vectors        │          │  text fx, backgrounds,  │
- │     │ scene model (my trained head, pure JS)       │          │  avatar sprites         │
+ │     │ scene model (my trained head, pure JS)       │          │  letter styles          │
  │     ▼                                              │          │                         │
  │  fx=invert;sp=3;fg=FFFFFF;bg=000000;…;t=ROZ  ──────┼── BLE ──▶│  same pixels as the     │
  │  scene.js draws a pixel-exact preview              │          │  phone preview          │
@@ -83,9 +83,9 @@ The schedule is pushed once along with the current time. After that the clip kee
 
 ### Scene engine
 
-The clip and the app share one scene format and draw it the same way: 9 text effects (scroll, wave, glitch, invert, rainbow, typewriter and more), 3 letter styles, 10 background patterns, and an animated pixel avatar with two hairstyles. During development I checked the JavaScript preview against the C++ renderer, and they drew identical pixels for every test scene. Flashing is capped at 3 times a second for photosensitivity safety.
+The clip and the app share one scene format and draw it the same way: 9 text effects (scroll, wave, glitch, invert, rainbow, typewriter and more), 3 letter styles, and 10 background patterns. During development I checked the JavaScript preview against the C++ renderer, and they drew identical pixels for every test scene. Flashing is capped at 3 times a second for photosensitivity safety.
 
-The avatar uses my own hand-made retro sprites. `ai/avatar/extract_gif_sprites.py` pulls them out of the GIF sheets pixel-exact, and `ai/make_scene_assets.py` run-length-encodes them into `festival_clip/scene_assets.h` and `web-app/scene-assets.js`.
+The engine also supports a pixel avatar drawn from my own hand-made retro sprites. It's turned off in the app for now (`MINI_ME` in `web-app/scene.js`). `ai/avatar/extract_gif_sprites.py` pulls them out of the GIF sheets pixel-exact, and `ai/make_scene_assets.py` run-length-encodes them into `festival_clip/scene_assets.h` and `web-app/scene-assets.js`.
 
 ### On-device AI
 
