@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>pluri</title>
-<meta name="theme-color" content="#F5EDE3">
+<meta name="theme-color" content="#EFEEEA">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -17,19 +17,19 @@
 <body>
 
 <!-- ============ SPLASH ============ -->
-<div id="splash" role="button" aria-label="Start">
+<div id="splash" class="holo" role="button" aria-label="Start">
   <div class="splash-in">
-    <img src="icon-512.png" alt="" class="splash-bunny">
+    <div class="splash-kick">N°001 / wearable light</div>
     <div class="splash-name">pluri</div>
-    <div class="splash-tag">your hair, but make it glow</div>
+    <div class="splash-tag">wear the <em>glow.</em></div>
   </div>
   <div class="splash-tap">tap to start</div>
 </div>
 
 <header class="topbar">
-  <img src="icon-192.png" alt="" class="logo">
+  <div class="wordmark">pluri</div>
   <button id="pill" class="pill" aria-label="Clip connection">
-    <span id="pillDot" class="dot"></span><span id="pillText">Connect</span>
+    <span id="pillDot" class="dot"></span><span id="pillText">connect</span><span id="pillBat" class="pillbat" hidden></span>
   </button>
 </header>
 
@@ -40,16 +40,26 @@
 
   <!-- ============ HOME ============ -->
   <section class="view" data-view="home" data-title="home">
-    <h1>hi there ♡</h1>
-    <p class="sub">here's what's on your clip right now</p>
+    <div class="hero holo">
+      <div class="lab"><span>N°01 / on your clip</span><span id="nowShowing">bunny face</span></div>
+      <h1 class="display">you <em>glow,</em><br>raver.</h1>
+      <div class="screen"><canvas id="homeCanvas" width="320" height="170"></canvas></div>
+    </div>
 
-    <div class="screen"><canvas id="homeCanvas" width="320" height="170"></canvas></div>
-    <p class="caption"><span id="nowShowing">bunny face</span></p>
-
-    <div id="connectCard" class="card connect-card">
-      <div class="status"><span id="dot" class="dot"></span><span id="statusText">Not connected</span></div>
+    <div id="connectCard" class="clipcard">
+      <div class="bat" id="bat">
+        <span class="batbody"><i id="batFill"></i></span>
+        <span class="battext"><b id="batPct">—</b><small id="batNote">connect to see battery</small></span>
+      </div>
+      <div class="status"><span id="dot" class="dot"></span><span id="statusText">not connected</span></div>
       <button id="connectBtn" class="btn">connect my clip</button>
     </div>
+
+    <nav class="rows">
+      <button class="row" data-go="words"><span class="n">01</span><b>words</b><small>type it, send it</small><span class="ar">→</span></button>
+      <button class="row" data-go="ai"><span class="n">02</span><b>ai</b><small>describe a look</small><span class="ar">→</span></button>
+      <button class="row" data-go="festival"><span class="n">03</span><b>festival</b><small>follow set times</small><span class="ar">→</span></button>
+    </nav>
 
     <h2>quick show</h2>
     <div id="artists" class="tiles"></div>
@@ -62,6 +72,7 @@
 
   <!-- ============ WORDS ============ -->
   <section class="view" data-view="words" data-title="words" hidden>
+    <p class="kick">N°02 / words</p>
     <h1>words</h1>
     <p class="sub">type it, pick a vibe, send</p>
 
@@ -109,6 +120,7 @@
 
   <!-- ============ AI ============ -->
   <section class="view" data-view="ai" data-title="ai" hidden>
+    <p class="kick">N°03 / ai</p>
     <h1>ai</h1>
     <p class="sub">describe it and your own AI designs it</p>
 
@@ -140,6 +152,7 @@
 
   <!-- ============ FESTIVAL ============ -->
   <section class="view" data-view="festival" data-title="festival" hidden>
+    <p class="kick">N°04 / festival</p>
     <h1>festival</h1>
     <p class="sub">your clip follows the set times</p>
 
@@ -181,10 +194,10 @@
 </main>
 
 <nav class="tabbar" aria-label="Sections">
-  <button data-tab="home" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>home</span></button>
-  <button data-tab="words" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M8 19h8"/></svg><span>words</span></button>
-  <button data-tab="ai" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>ai</span></button>
-  <button data-tab="festival" class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>festival</span></button>
+  <button data-tab="home" class="tab"><span>home</span></button>
+  <button data-tab="words" class="tab"><span>words</span></button>
+  <button data-tab="ai" class="tab"><span>ai</span></button>
+  <button data-tab="festival" class="tab"><span>festival</span></button>
 </nav>
 
 <script type="module" src="app.js"></script>

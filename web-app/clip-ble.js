@@ -2,7 +2,7 @@
 // Matches PROTOCOL.md. Kept separate from the screens so a real
 // App Store app later can swap just this file.
 //
-// One Clip is shared by every part of the app (Home, Words, AI, Festival),
+// One Clip is shared by every part of the app (Words, AI, Festival),
 // so the connection is never dropped when you switch sections.
 
 const SERVICE_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000001";
@@ -10,6 +10,7 @@ const ARTIST_UUID  = "f3a1c0de-5a7e-4b1d-9c00-000000000002";
 const SCHEDULE_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000003";
 const AI_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000004";
 const SCENE_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000005";
+const BATTERY_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000007";   // "percent|millivolts|usb"
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // iPhone Bluetooth calls can hang forever when the clip is out of reach.
@@ -21,6 +22,9 @@ export class Clip {
   constructor() {
     this.device = null;
     this.artistChar = this.scheduleChar = this.aiChar = this.sceneChar = null;
+    this.batteryChar = null;
+    this.battery = null;    // { pct, mv, usb } once the clip tells us
+    this._battery = [];     // listeners: (battery) whenever it changes
     this._status = [];      // listeners: (state, name) with state "connected" | "connecting" | "disconnected"
     this._ready = [];       // listeners: async () after every (re)connect, to resend state
     this._queue = Promise.resolve();   // Bluetooth allows one write at a time
@@ -33,6 +37,7 @@ export class Clip {
   // Older code set these directly; now each one adds a listener.
   set onStatus(fn) { this._status.push(fn); }
   set onReady(fn) { this._ready.push(fn); }
+  set onBattery(fn) { this._battery.push(fn); }
   _setStatus(state, name) {
     this.state = state;
     for (const fn of this._status) { try { fn(state, name); } catch (e) { console.error(e); } }
@@ -99,7 +104,7 @@ export class Clip {
       for (const c of await withTimeout(service.getCharacteristics(), 8000, "characteristics")) chars[c.uuid] = c;
     } catch (e) {
       chars[ARTIST_UUID] = await service.getCharacteristic(ARTIST_UUID);
-      for (const u of [SCHEDULE_UUID, AI_UUID, SCENE_UUID]) {
+      for (const u of [SCHEDULE_UUID, AI_UUID, SCENE_UUID, BATTERY_UUID]) {
         try { chars[u] = await service.getCharacteristic(u); } catch (e2) { /* older clip code */ }
       }
     }
@@ -108,9 +113,35 @@ export class Clip {
     this.scheduleChar = chars[SCHEDULE_UUID] || null;
     this.aiChar = chars[AI_UUID] || null;
     this.sceneChar = chars[SCENE_UUID] || null;
+    this.batteryChar = chars[BATTERY_UUID] || null;   // older clip code has none
     this.artistChar = chars[ARTIST_UUID];
     this._setStatus("connected", this.device.name);
+    this._watchBattery(gen);
     for (const fn of this._ready) { try { await fn(); } catch (e) { console.error(e); } }
+  }
+
+  // Battery: read it now, then every 30 s while connected.
+  async _watchBattery(gen) {
+    clearInterval(this._batTimer);
+    if (!this.batteryChar) { this._gotBattery(null); return; }
+    const read = async () => {
+      if (gen !== this._gen || !this.connected) { clearInterval(this._batTimer); return; }
+      try {
+        const c = this.batteryChar;
+        const job = this._queue.then(() => withTimeout(c.readValue(), 5000, "battery"));
+        this._queue = job.catch(() => {});
+        const v = await job;
+        const text = new TextDecoder().decode(v.buffer ? new Uint8Array(v.buffer, v.byteOffset, v.byteLength) : v);
+        const [pct, mv, usb] = text.split("|").map(Number);
+        if (mv > 0) this._gotBattery({ pct: Math.max(0, Math.min(100, pct)), mv, usb: usb === 1 });
+      } catch (e) { /* try again next time */ }
+    };
+    await read();
+    this._batTimer = setInterval(read, 30000);
+  }
+  _gotBattery(b) {
+    this.battery = b;
+    for (const fn of this._battery) { try { fn(b); } catch (e) { console.error(e); } }
   }
 
   // If the clip drops out (walked too far, crowd), keep trying to come back.

@@ -4,6 +4,7 @@ import { setupAI } from "./ai-ui.js";
 import { setupDesigner } from "./scene-ui.js";
 import { drawScene, lineToScene } from "./scene.js";
 import { drawLook, fromLine } from "./looks.js";
+import { drawBunny } from "./bunny.js";
 import { parseScheduleFile, setsAt, nowAndNext, testSchedule, fmtTime, nearestStage } from "./schedule.js";
 
 const clip = new Clip();
@@ -364,20 +365,42 @@ function say(text) { setStatus(clip.state, null, text); }
 function setStatus(state, name, text) {
   $("dot").className = "dot " + state;
   const words = {
-    connected: `Connected to ${name || "your clip"}`,
-    connecting: "Connecting…",
-    disconnected: "Not connected",
+    connected: `connected to ${(name || "your clip").toLowerCase()}`,
+    connecting: "connecting…",
+    disconnected: "not connected",
   };
   $("statusText").textContent = text || words[state];
   $("connectBtn").textContent = state === "connected" ? "Disconnect" : "Connect to my clip";
   // the little pill in the top corner
   $("pill").className = "pill " + state;
   $("pillDot").className = "dot " + state;
-  $("pillText").textContent = { connected: "Connected", connecting: "Connecting…", disconnected: "Connect" }[state];
+  $("pillText").textContent = { connected: "clip on", connecting: "connecting…", disconnected: "connect" }[state];
+  showBattery(state === "connected" ? clip.battery : null);
   document.body.dataset.clip = state;
   $("connectBtn").textContent = state === "connected" ? "disconnect" : state === "connecting" ? "connecting…" : "connect my clip";
 }
 clip.onStatus = (state, name) => setStatus(state, name);
+
+// ---------- Battery (clip code with the battery reading) ----------
+function showBattery(b) {
+  const on = clip.state === "connected";
+  const pct = b && !b.usb ? Math.round(b.pct) : null;
+  $("bat").className = "bat" + (b && b.usb ? " usb" : pct != null && pct <= 15 ? " low" : "");
+  $("batFill").style.width = b ? (b.usb ? 100 : Math.max(4, pct)) + "%" : "0%";
+  $("batPct").textContent = !b ? "—" : b.usb ? "plugged in" : pct + "%";
+  $("batNote").textContent = !on ? "connect to see battery"
+    : !b ? (clip.batteryChar ? "checking battery…" : "update the clip code to see battery")
+    : b.usb ? "charging or on USB power"
+    : pct <= 15 ? "low battery, charge soon" : `about ${hoursLeft(pct)} left`;
+  $("pillBat").hidden = !(on && b);
+  $("pillBat").textContent = b ? (b.usb ? "usb" : pct + "%") : "";
+}
+// 1100 mAh at roughly 110 mA with the screen on is about 10 h from full. A rough guess.
+function hoursLeft(pct) {
+  const h = (pct / 100) * 10;
+  return h >= 1.5 ? `${Math.round(h)} h` : h >= 1 ? "1 h" : `${Math.max(5, Math.round(h * 60 / 5) * 5)} min`;
+}
+clip.onBattery = (b) => showBattery(b);
 
 // After every (re)connect, put the clip back in the right state.
 clip.onReady = async () => {
@@ -428,7 +451,7 @@ async function sendSceneLine(line, label, status) {
 // ---------- AI looks ----------
 const ai = setupAI({
   onSend: async (line, label) => {
-      if (autoOn) setAuto(false, { silent: true });
+    if (autoOn) setAuto(false, { silent: true });
     aiLine = line;
     sceneLine = null;
     current = "AI · " + label;
@@ -472,6 +495,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
+
 // ---------- Tabs ----------
 function showTab(name) {
   document.querySelectorAll(".view").forEach((v) => {
@@ -483,6 +507,7 @@ function showTab(name) {
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.go)));
 const fromHash = location.hash.slice(1);
 const savedTab = load("tab", "home");
 showTab(document.querySelector(`.view[data-view="${fromHash}"]`) ? fromHash
@@ -501,7 +526,6 @@ setTimeout(hideSplash, 2200);
 
 // ---------- Home: what's on the clip right now ----------
 const homeCtx = $("homeCanvas").getContext("2d");
-const bunnyImg = new Image(); bunnyImg.src = "icon-512.png";
 const homeT0 = performance.now();
 function drawHome() {
   if ($("homeCanvas").offsetParent !== null) {
@@ -510,10 +534,7 @@ function drawHome() {
       if (sceneLine) drawScene(homeCtx, lineToScene(sceneLine), t);
       else if (aiLine) drawLook(homeCtx, fromLine(aiLine), t);
       else if (current) drawScene(homeCtx, lineToScene(`fx=wave;sp=2;st=shadow;fg=FFFFFF;ac=FF2FA0;bg=1A0033;b2=FF2FA0;bp=sparkles;av=none;t=${current.replace(/[;|]/g, "").slice(0, 24)}`), t);
-      else {
-        homeCtx.fillStyle = "#000"; homeCtx.fillRect(0, 0, 320, 170);
-        if (bunnyImg.complete) { homeCtx.imageSmoothingEnabled = false; homeCtx.drawImage(bunnyImg, 105, 30 + Math.sin(t * 2) * 3, 110, 110); }
-      }
+      else drawBunny(homeCtx, t);   // the clip's own sleepy bunny face
     } catch (e) { /* keep going */ }
   }
   requestAnimationFrame(drawHome);

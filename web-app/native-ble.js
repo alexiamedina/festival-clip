@@ -47,6 +47,13 @@ if (native) {
             const value = toHex(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes.buffer || bytes));
             await ble.write({ deviceId: id, service: s.uuid, characteristic: c.uuid, value });
           },
+          async readValue() {
+            const { value } = await ble.read({ deviceId: id, service: s.uuid, characteristic: c.uuid });
+            const hex = String(value || "").replace(/[^0-9a-f]/gi, "");
+            const bytes = new Uint8Array(hex.length >> 1);
+            for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+            return new DataView(bytes.buffer);
+          },
         }));
         return {
           uuid: s.uuid,

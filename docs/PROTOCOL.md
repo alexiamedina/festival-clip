@@ -54,3 +54,10 @@ Times are festival local time. CSV uploads (columns `artist, stage, date, start,
   - hr (mini-me hair): straight or curly
   - t (text): up to 24 plain characters, no `;` or `|`. Long text scrolls by itself
 - Like the other looks, this turns auto mode off. Drawn by `festival_clip/scene.h`; the app preview `web-app/scene.js` draws the same pixels.
+
+## Battery
+
+- Battery characteristic: `f3a1c0de-5a7e-4b1d-9c00-000000000007` (read + notify), plain text `percent|millivolts|usb`, for example `82|3985|0`.
+- The clip measures the battery on GPIO 4 (1:2 divider) every 5 s, smooths it, and maps LiPo voltage to percent (4.2 V = 100%, 3.3 V = 0%). It's accurate to about 10% and reads high while charging.
+- `usb=1` means the reading is above 4.3 V, which means USB power.
+- The app reads it on connect and then every 30 s. Clip firmware without this characteristic still works; the app just shows no battery.

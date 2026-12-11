@@ -93,6 +93,9 @@ const int SPARE_COUNT = sizeof(SPARE_PALETTES) / sizeof(SPARE_PALETTES[0]);
 // Phone writes a scene line to SCENE_UUID (see PROTOCOL.md):
 //   fx=invert;sp=2;st=shadow;fg=FFFFFF;ac=FF2FA0;bg=000000;b2=FF2FA0;bp=solid;av=none;t=ROZ
 #define SCENE_UUID "f3a1c0de-5a7e-4b1d-9c00-000000000005"
+// Phone reads (or gets notified of) the battery from BATTERY_UUID:
+//   "percent|millivolts|usb"   e.g. "82|3985|0"   (usb=1: plugged in)
+#define BATTERY_UUID "f3a1c0de-5a7e-4b1d-9c00-000000000007"
 
 // ---------- The RØZ letters (hand-drawn grids) ----------
 
@@ -127,6 +130,7 @@ const int FONT_SIZE = 11;
 // ---------- Board wiring (don't change) ----------
 #define PIN_POWER_ON  15
 #define PIN_BACKLIGHT 38
+#define PIN_BAT_VOLT  4    // battery voltage through a 1:2 divider
 
 Arduino_DataBus *bus = new Arduino_ESP32PAR8Q(
     7 /* DC */, 6 /* CS */, 8 /* WR */, 9 /* RD */,
@@ -154,6 +158,7 @@ portMUX_TYPE inboxLock = portMUX_INITIALIZER_UNLOCKED;
 char inbox[41];
 volatile bool inboxFull = false;
 volatile bool phoneConnected = false;
+BLECharacteristic *batteryChar = nullptr;
 char aiInbox[121];                  // AI recipes wait here for loop()
 volatile bool aiInboxFull = false;
 char sceneInbox[201];               // scene lines wait here for loop()
@@ -377,6 +382,11 @@ void startBluetooth() {
       SCENE_UUID,
       BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
   sceneChar->setCallbacks(new SceneWritten());
+  batteryChar = service->createCharacteristic(
+      BATTERY_UUID,
+      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  batteryChar->addDescriptor(new BLE2902());
+  batteryChar->setValue("0|0|0");
   service->start();
 
   BLEAdvertising *adv = BLEDevice::getAdvertising();
@@ -633,6 +643,37 @@ void setBrightness(uint8_t level) {
   now = level;
 }
 
+// ---------- Battery ----------
+// The board measures the battery through a divider on pin 4. A LiPo is
+// 4.2 V full and about 3.3 V empty; this table turns volts into percent.
+// It's a guess within ~10%, and it reads high while charging.
+int batteryPercent(int mv) {
+  static const int MV[]  = { 3300, 3500, 3600, 3650, 3700, 3750, 3800, 3900, 4000, 4100, 4200 };
+  static const int PCT[] = {    0,    4,    9,   16,   26,   38,   48,   64,   78,   90,  100 };
+  if (mv <= MV[0]) return 0;
+  for (int i = 1; i < 11; i++)
+    if (mv <= MV[i]) return PCT[i - 1] + (PCT[i] - PCT[i - 1]) * (mv - MV[i - 1]) / (MV[i] - MV[i - 1]);
+  return 100;
+}
+
+void checkBattery() {
+  static uint32_t last = 0;
+  static int smooth = 0;
+  if (last && millis() - last < 5000) return;
+  last = millis();
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_BAT_VOLT);
+  int mv = sum / 16 * 2;
+  smooth = smooth ? (smooth * 3 + mv) / 4 : mv;   // calm the jumps
+  bool usb = smooth > 4300;                        // above a full LiPo = USB power
+  char v[24];
+  snprintf(v, sizeof(v), "%d|%d|%d", usb ? 100 : batteryPercent(smooth), smooth, usb ? 1 : 0);
+  if (batteryChar) {
+    batteryChar->setValue(v);
+    if (phoneConnected) batteryChar->notify();
+  }
+}
+
 // ---------- Arduino start + loop ----------
 
 void setup() {
@@ -724,5 +765,6 @@ void loop() {
       showArtist(playing);   // "" = nobody on = bunny face
     }
   }
+  checkBattery();
   drawFrame(millis() / 1000.0f);
 }

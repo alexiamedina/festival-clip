@@ -2,7 +2,7 @@
   "appId": "com.alexiamedina.pluri",
   "appName": "pluri",
   "webDir": "../web-app",
-  "backgroundColor": "#FF6FAE",
+  "backgroundColor": "#EFEEEA",
   "ios": { "contentInset": "never", "scheme": "pluri" },
   "plugins": {
     "BluetoothLe": { "displayStrings": { "scanning": "Looking for your clip…", "cancel": "Cancel", "availableDevices": "Clips nearby", "noDeviceFound": "No clip found. Is it on?" } }
