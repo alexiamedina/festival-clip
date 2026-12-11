@@ -2,7 +2,7 @@
 // The trained AI will later fill in these same choices from a sentence.
 
 import { drawScene, sceneToLine, lineToScene, cleanScene, DEFAULT_SCENE,
-  EFFECTS, STYLES, BACKGROUNDS, MOVES, HAIRS } from "./scene.js";
+  EFFECTS, STYLES, BACKGROUNDS, MOVES, HAIRS, PLACES } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
 function load(key, fallback) {
@@ -21,7 +21,8 @@ const LABELS = {
         glitch: "Glitch", type: "Typewriter", pulse: "Pulse" },
   st: { plain: "Plain", shadow: "Shadow", outline: "Bubble" },
   bp: { solid: "Solid", gradient: "Gradient", checker: "Checker", stripes: "Stripes", dots: "Dots", stars: "Stars",
-        hearts: "Hearts", sparkles: "Sparkles", rainbow: "Rainbow" },
+        hearts: "Hearts", sparkles: "Sparkles", rainbow: "Rainbow", lesbian: "Lesbian flag" },
+  mp: { auto: "Auto", left: "Left", center: "Middle", right: "Right", walk: "Walk around", bounce: "Bounce around" },
   av: { none: "Off", smile: "Smile", teeth: "Bunny teeth", ooh: "Ooh", grin: "Big smile", chill: "Chill",
         dance1: "Dance 1", dance2: "Dance 2", dance3: "Dance 3" },
   hr: { straight: "Straight", curly: "Curly" },
@@ -29,17 +30,22 @@ const LABELS = {
 };
 
 const PRESETS = [
-  { name: "ROZ flash", fx: "invert", sp: 3, st: "plain", fg: "FFE14D", ac: "FF2FA0", bg: "000000", b2: "FF2FA0", bp: "solid", av: "none", t: "ROZ" },
-  { name: "PLUR bubble", fx: "wave", sp: 2, st: "outline", fg: "FFFFFF", ac: "FF2FA0", bg: "FF9CC8", b2: "FFFFFF", bp: "stars", av: "none", t: "PLUR" },
-  { name: "Dancing me", fx: "bounce", sp: 2, st: "shadow", fg: "FFFFFF", ac: "A06BFF", bg: "1A0033", b2: "FF9CC8", bp: "sparkles", av: "dance1", t: "HI!" },
-  { name: "Rainbow rave", fx: "rainbow", sp: 2, st: "shadow", fg: "FFFFFF", ac: "000000", bg: "000000", b2: "FFFFFF", bp: "checker", av: "none", t: "RAVE" },
-  { name: "Glitch techno", fx: "glitch", sp: 3, st: "plain", fg: "7DFFC8", ac: "FF2FA0", bg: "000000", b2: "2F3A9E", bp: "stripes", av: "none", t: "TECHNO" },
-  { name: "Kiss me", fx: "pulse", sp: 2, st: "outline", fg: "FFFFFF", ac: "FF2FA0", bg: "FF9CC8", b2: "FFFFFF", bp: "hearts", av: "ooh", t: "XOXO" },
+  { name: "flash", fx: "invert", sp: 3, st: "plain", fg: "FFE14D", ac: "FF2FA0", bg: "000000", b2: "FF2FA0", bp: "solid", av: "none", t: "ROZ" },
+  { name: "bubble", fx: "wave", sp: 2, st: "outline", fg: "FFFFFF", ac: "FF2FA0", bg: "FF9CC8", b2: "FFFFFF", bp: "stars", av: "none", t: "PLUR" },
+  { name: "dancing me", fx: "bounce", sp: 2, st: "shadow", fg: "FFFFFF", ac: "A06BFF", bg: "1A0033", b2: "FF9CC8", bp: "sparkles", av: "dance1", t: "HI!" },
+  { name: "rainbow", fx: "rainbow", sp: 2, st: "shadow", fg: "FFFFFF", ac: "000000", bg: "000000", b2: "FFFFFF", bp: "checker", av: "none", t: "RAVE" },
+  { name: "glitch", fx: "glitch", sp: 3, st: "plain", fg: "7DFFC8", ac: "FF2FA0", bg: "000000", b2: "2F3A9E", bp: "stripes", av: "none", t: "TECHNO" },
+  { name: "pride flag", fx: "wave", sp: 2, st: "outline", fg: "FFFFFF", ac: "A30262", bg: "D52D00", b2: "A30262", bp: "lesbian", av: "dance1", mp: "walk", t: "" },
+  { name: "bouncy me", fx: "still", sp: 2, st: "shadow", fg: "FFFFFF", ac: "FF2FA0", bg: "1A0033", b2: "FF9CC8", bp: "sparkles", av: "grin", mp: "bounce", t: "" },
+  { name: "hearts", fx: "pulse", sp: 2, st: "outline", fg: "FFFFFF", ac: "FF2FA0", bg: "FF9CC8", b2: "FFFFFF", bp: "hearts", av: "ooh", t: "XOXO" },
 ];
 
-export function setupDesigner({ onSend }) {
+import { readOutfit, todaysOutfit, setTodaysOutfit, wear } from "./outfit.js";
+
+export function setupDesigner({ onSend, onSaved }) {
   let scene = cleanScene(load("scene", DEFAULT_SCENE));
-  let saved = load("scenes", []);       // [{ line, label }]
+  let saved = load("scenes", []);       // [{ line, label, prompt? }]
+  let fromPrompt = null;                // the sentence, when this design started from the AI
   const canvas = $("sceneCanvas");
   const ctx = canvas.getContext("2d");
   const t0 = performance.now();
@@ -80,6 +86,7 @@ export function setupDesigner({ onSend }) {
     chips("scBp", "bp", BACKGROUNDS);
     chips("scAv", "av", MOVES);
     chips("scHr", "hr", HAIRS);
+    chips("scMp", "mp", PLACES);
     swatches("scFg", "fg");
     swatches("scAc", "ac");
     swatches("scBg", "bg");
@@ -102,7 +109,7 @@ export function setupDesigner({ onSend }) {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = s.label;
-      b.addEventListener("click", () => set(lineToScene(s.line)));
+      b.addEventListener("click", () => { fromPrompt = null; set(lineToScene(s.line)); });
       b.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         if (confirm(`Remove "${s.label}"?`)) { saved.splice(i, 1); save("scenes", saved); renderSaved(); }
@@ -115,32 +122,79 @@ export function setupDesigner({ onSend }) {
     });
   }
 
-  PRESETS.forEach((p) => {
+  // Vibes: little live previews you tap to try. Your words stay.
+  const vibes = PRESETS.map((p) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = p.name;
-    b.addEventListener("click", () => set(p));
+    b.className = "vibe";
+    const c = document.createElement("canvas");
+    c.width = 320; c.height = 170;
+    const label = document.createElement("span");
+    label.textContent = p.name.toLowerCase();
+    b.append(c, label);
+    b.addEventListener("click", () => {
+      fromPrompt = null;
+      const { name, ...look } = p;
+      set({ ...look, t: scene.t || p.t });
+      vibes.forEach((v) => v.b.classList.toggle("active", v.b === b));
+    });
     $("scPresets").appendChild(b);
+    return { b, c, ctx: c.getContext("2d"), p };
   });
 
+  // ---- what I'm wearing today ----
+  function showOutfit() {
+    const o = todaysOutfit();
+    $("otReset").hidden = !o;
+    if (o) { $("otSaid").textContent = "Wearing today: " + o.said.join(", ") + "."; if (document.activeElement !== $("otText")) $("otText").value = o.text || ""; }
+    else $("otSaid").textContent = "Describe your top and shoes. Mini me wears the same colors on every scene you send.";
+  }
+  $("otForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("otText").value.trim();
+    const o = readOutfit(text);
+    if (!o || !o.said.length) {
+      $("otSaid").textContent = o?.skipped.length
+        ? `Mini me's sweater covers the ${o.skipped.join(" and ")}, so try your top or shoes, like "black tank and white boots".`
+        : `I couldn't find a color and a piece of clothing. Try "pink crop top and silver boots".`;
+      return;
+    }
+    setTodaysOutfit({ ot: o.ot, op: o.op, os: o.os, said: o.said, text });
+    $("otText").blur();
+    showOutfit();
+    if (o.skipped.length) $("otSaid").textContent += ` (Mini me's sweater covers the ${o.skipped.join(" and ")}.)`;
+    if (scene.av === "none") set({ av: "smile" });
+  });
+  $("otReset").addEventListener("click", () => { setTodaysOutfit(null); $("otText").value = ""; showOutfit(); });
+  showOutfit();
+
   $("scText").addEventListener("input", (e) => set({ t: e.target.value }));
-  $("scSend").addEventListener("click", () => onSend(sceneToLine(scene), scene.t || LABELS.bp[scene.bp]));
+  $("scSend").addEventListener("click", () => onSend(sceneToLine(wear(scene)), scene.t || LABELS.bp[scene.bp]));
   $("scSave").addEventListener("click", () => {
     const line = sceneToLine(scene);
     if (saved.some((s) => s.line === line)) return;
-    saved.unshift({ line, label: (scene.t || "scene") + " · " + LABELS.fx[scene.fx].toLowerCase() });
+    saved.unshift({ line, label: (scene.t || "scene") + " · " + LABELS.fx[scene.fx].toLowerCase(), ...(fromPrompt ? { prompt: fromPrompt } : {}) });
     saved = saved.slice(0, 16);
     save("scenes", saved);
     renderSaved();
-    status("Saved ♡");
+    status(fromPrompt ? `Saved. Your AI will remember this for ideas like "${fromPrompt}".` : "Saved");
+    onSaved?.();
   });
 
+  let n = 0;
   function frame() {
-    if (canvas.offsetParent !== null) drawScene(ctx, scene, (performance.now() - t0) / 1000);
+    const t = (performance.now() - t0) / 1000;
+    if (canvas.offsetParent !== null) {
+      drawScene(ctx, wear(scene), t);
+      // vibe previews show your words; redraw them a few times a second
+      if (n++ % 6 === 0) for (const v of vibes) drawScene(v.ctx, wear(cleanScene({ ...v.p, t: scene.t || v.p.t })), t);
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   render();
 
-  return { status, set, get scene() { return scene; } };
+  // A design the AI made from a sentence: saving it teaches the AI your taste for that kind of sentence.
+  function fromAI(s, prompt) { fromPrompt = prompt; set(s); }
+  return { status, set, fromAI, get scene() { return scene; } };
 }

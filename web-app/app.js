@@ -1,6 +1,9 @@
+import "./native-ble.js";
 import { Clip } from "./clip-ble.js";
 import { setupAI } from "./ai-ui.js";
 import { setupDesigner } from "./scene-ui.js";
+import { drawScene, lineToScene } from "./scene.js";
+import { drawLook, fromLine } from "./looks.js";
 import { parseScheduleFile, setsAt, nowAndNext, testSchedule, fmtTime, nearestStage } from "./schedule.js";
 
 const clip = new Clip();
@@ -28,7 +31,7 @@ let sceneLine = null;  // the designed scene on the clip right now, if any
 function renderArtists() {
   const box = $("artists");
   box.innerHTML = "";
-  box.appendChild(makeButton("", "🐰 Bunny face (no artist)", "bunny"));
+  box.appendChild(makeButton("", "bunny face", "bunny"));
   artists.forEach((name) => box.appendChild(makeButton(name, name)));
   $("nowShowing").textContent = current || "bunny face";
 }
@@ -37,7 +40,7 @@ function makeButton(value, label, extraClass) {
   const b = document.createElement("button");
   b.textContent = label;
   if (extraClass) b.classList.add(extraClass);
-  if (!autoOn && value === current) b.classList.add("active");
+  if (!autoOn && !sceneLine && !aiLine && value === current) b.classList.add("active");
   b.addEventListener("click", () => showByHand(value));
   if (value) {
     let timer;
@@ -66,9 +69,9 @@ async function showByHand(name) {
   renderAll();
   try {
     const sent = await clip.send(name);
-    if (!sent) setStatus("disconnected", null, "Not connected. It'll send when you connect.");
+    if (!sent) say("Not connected. It'll send when you connect.");
   } catch (e) {
-    setStatus("disconnected", null, "Couldn't send. Try again.");
+    say("Couldn't send. Try again.");
   }
 }
 
@@ -141,7 +144,7 @@ function renderFestival() {
   chips.innerHTML = "";
   for (const st of schedule.stages) {
     const b = document.createElement("button");
-    b.textContent = (st.lat != null ? "📍 " : "") + st.name;
+    b.textContent = (st.lat != null ? "● " : "") + st.name;
     if (st.name === stage) b.classList.add("active");
     b.addEventListener("click", () => {
       if (locOn) setLoc(false);   // picking by hand turns location off
@@ -317,13 +320,13 @@ $("saveSpotBtn").addEventListener("click", () => {
 async function sendAuto() {
   if (!schedule || !clip.connected) return;
   if (!clip.canAuto) {
-    setStatus("connected", null, "Your clip needs the new code for auto-switch (see the guide).");
+    say("Your clip needs the new code for auto-switch (see the guide).");
     return;
   }
   try {
     await clip.sendSchedule(setsAt(schedule, stage));
   } catch (e) {
-    setStatus("disconnected", null, "Couldn't send the lineup. Try again.");
+    say("Couldn't send the lineup. Try again.");
   }
 }
 
@@ -356,10 +359,12 @@ function renderAll() {
 }
 
 // ---------- Connecting ----------
+// Shows a message on the Clip tab without pretending the connection changed.
+function say(text) { setStatus(clip.state, null, text); }
 function setStatus(state, name, text) {
   $("dot").className = "dot " + state;
   const words = {
-    connected: `Connected to ${name || "your clip"} ♡`,
+    connected: `Connected to ${name || "your clip"}`,
     connecting: "Connecting…",
     disconnected: "Not connected",
   };
@@ -369,6 +374,8 @@ function setStatus(state, name, text) {
   $("pill").className = "pill " + state;
   $("pillDot").className = "dot " + state;
   $("pillText").textContent = { connected: "Connected", connecting: "Connecting…", disconnected: "Connect" }[state];
+  document.body.dataset.clip = state;
+  $("connectBtn").textContent = state === "connected" ? "disconnect" : state === "connecting" ? "connecting…" : "connect my clip";
 }
 clip.onStatus = (state, name) => setStatus(state, name);
 
@@ -382,6 +389,7 @@ clip.onReady = async () => {
 
 async function toggleConnection() {
   if (clip.connected) { clip.disconnect(); return; }
+  if (clip.state === "connecting") return;   // already on it
   try {
     await clip.connect();
   } catch (e) {
@@ -408,28 +416,28 @@ async function sendSceneLine(line, label, status) {
   if (!clip.connected) {
     try {
       await clip.connect();
-      status(clip.canScene ? "Sent to your clip ✨" : "Your clip needs the new code for scenes (see the guide).");
+      status(clip.canScene ? "Sent to your clip" : "Your clip needs the new code for scenes (see the guide).");
     } catch (e) { status("Not connected. Is the clip on and close by?"); }
     return;
   }
   if (!clip.canScene) { status("Your clip needs the new code for scenes (see the guide)."); return; }
-  try { await clip.sendScene(line); status("Sent to your clip ✨"); }
+  try { await clip.sendScene(line); status("Sent to your clip"); }
   catch (e) { status("Couldn't send. Try again."); }
 }
 
 // ---------- AI looks ----------
 const ai = setupAI({
   onSend: async (line, label) => {
-    if (autoOn) setAuto(false, { silent: true });
+      if (autoOn) setAuto(false, { silent: true });
     aiLine = line;
     sceneLine = null;
-    current = "✨ " + label;
+    current = "AI · " + label;
     renderAll();
     if (!clip.connected) {
       // Connecting sends the look by itself once it's done (see onReady).
       try {
         await clip.connect();
-        ai.status(clip.canAI ? "Sent to your clip ✨" : "Your clip needs the new code for AI looks (see the guide).");
+        ai.status(clip.canAI ? "Sent to your clip" : "Your clip needs the new code for AI looks (see the guide).");
       }
       catch (e) { ai.status("Not connected. Is the clip on and close by?"); }
       return;
@@ -437,29 +445,26 @@ const ai = setupAI({
     if (!clip.canAI) { ai.status("Your clip needs the new code for AI looks (see the guide)."); return; }
     try {
       await clip.sendLook(line);
-      ai.status("Sent to your clip ✨");
+      ai.status("Sent to your clip");
     } catch (e) {
       ai.status("Couldn't send. Try again.");
     }
   },
-  onSendScene: (line, label) => sendSceneLine(line, "✨ " + label, (t) => ai.status(t)),
-  onEdit: (scene) => { designer.set(scene); showMode("design"); designer.status("From your AI ✨ Change anything you like."); },
+  onSendScene: (line, label) => sendSceneLine(line, "AI · " + label, (t) => ai.status(t)),
+  onEdit: (scene, prompt) => {
+    designer.fromAI(scene, prompt); showMode("design");
+    designer.status("From your AI. Change anything, then Save so your AI learns your taste.");
+  },
 });
 
 // ---------- Design it yourself (scenes) ----------
 const designer = setupDesigner({
-  onSend: (line, label) => sendSceneLine(line, "🎛 " + label, (t) => designer.status(t)),
+  onSend: (line, label) => sendSceneLine(line, label, (t) => designer.status(t)),
+  onSaved: () => ai.refreshLibrary(),
 });
 
-// AI / Design switch at the top of the Create tab
-function showMode(m) {
-  $("modeAI").hidden = m !== "ai";
-  $("modeDesign").hidden = m !== "design";
-  document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("active", b.dataset.mode === m));
-  save("createMode", m);
-}
-document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => showMode(b.dataset.mode)));
-showMode(load("createMode", "design"));
+// "Edit" on an AI look opens it in the Words tab.
+function showMode(m) { showTab(m === "ai" ? "ai" : "words"); }
 
 if ("serviceWorker" in navigator) {
   // Keeps the app and the AI library on the phone for no-signal use.
@@ -472,17 +477,52 @@ function showTab(name) {
   document.querySelectorAll(".view").forEach((v) => {
     const on = v.dataset.view === name;
     v.hidden = !on;
-    if (on) $("viewTitle").textContent = v.dataset.title;
   });
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
   save("tab", name);
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
-showTab(load("tab", "create"));
+const fromHash = location.hash.slice(1);
+const savedTab = load("tab", "home");
+showTab(document.querySelector(`.view[data-view="${fromHash}"]`) ? fromHash
+  : document.querySelector(`.view[data-view="${savedTab}"]`) ? savedTab : "home");
+
+// ---------- Splash ----------
+const splash = $("splash");
+let splashGone = false;
+function hideSplash() {
+  if (splashGone) return; splashGone = true;
+  splash.classList.add("out");
+  setTimeout(() => splash.remove(), 450);
+}
+splash.addEventListener("click", hideSplash);
+setTimeout(hideSplash, 2200);
+
+// ---------- Home: what's on the clip right now ----------
+const homeCtx = $("homeCanvas").getContext("2d");
+const bunnyImg = new Image(); bunnyImg.src = "icon-512.png";
+const homeT0 = performance.now();
+function drawHome() {
+  if ($("homeCanvas").offsetParent !== null) {
+    const t = (performance.now() - homeT0) / 1000;
+    try {
+      if (sceneLine) drawScene(homeCtx, lineToScene(sceneLine), t);
+      else if (aiLine) drawLook(homeCtx, fromLine(aiLine), t);
+      else if (current) drawScene(homeCtx, lineToScene(`fx=wave;sp=2;st=shadow;fg=FFFFFF;ac=FF2FA0;bg=1A0033;b2=FF2FA0;bp=sparkles;av=none;t=${current.replace(/[;|]/g, "").slice(0, 24)}`), t);
+      else {
+        homeCtx.fillStyle = "#000"; homeCtx.fillRect(0, 0, 320, 170);
+        if (bunnyImg.complete) { homeCtx.imageSmoothingEnabled = false; homeCtx.drawImage(bunnyImg, 105, 30 + Math.sin(t * 2) * 3, 110, 110); }
+      }
+    } catch (e) { /* keep going */ }
+  }
+  requestAnimationFrame(drawHome);
+}
+requestAnimationFrame(drawHome);
 addEventListener("scroll", () => {
   document.querySelector(".topbar").classList.toggle("scrolled", scrollY > 4);
 }, { passive: true });
 
 if (locOn) startWatching();
+clip.reconnectSaved();   // the app remembers your clip
 renderAll();

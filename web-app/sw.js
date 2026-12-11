@@ -3,7 +3,7 @@
 // - App files: try the internet first (so updates show up), else the copy.
 // - The AI library from cdn.jsdelivr.net: use the copy if we have one.
 // (The AI model itself is saved by the AI library in its own storage.)
-const CACHE = "raveclip-v1";
+const CACHE = "raveclip-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));

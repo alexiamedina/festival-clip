@@ -1,4 +1,4 @@
-# Rave Clip
+# pluri
 
 **A pixel-screen hair clip for raves that knows who's playing, and an on-device AI that turns what you type into animated scenes. No cloud, no accounts, works with no signal.**
 
@@ -9,7 +9,7 @@
   <img src="docs/media/mini-you-on-clip.gif" height="200" alt="Pixel avatar dancing next to text">
 </p>
 
-Rave Clip is a wearable built on an ESP32-S3 board with a small color screen, housed in a 3D-printed bunny shell. A phone web app talks to it over Bluetooth LE. The clip can:
+pluri is a wearable built on an ESP32-S3 board with a small color screen, housed in a 3D-printed bunny shell. An iPhone app (also runs as a web app) talks to it over Bluetooth LE. The clip can:
 
 - **Follow the lineup.** Load a festival schedule and the clip switches to each artist's look when their set starts, on its own, even with the phone locked in your pocket.
 - **Know which stage you're at.** The app uses GPS to pick the nearest stage and sends that stage's lineup.
@@ -70,6 +70,8 @@ The avatar uses my own hand-made retro sprites. `ai/avatar/extract_gif_sprites.p
 
 Results from a test training run: **96% fully correct on 30 hand-written test prompts** that are phrased differently from the training data, and the JavaScript inference matched PyTorch on all 330 checked outputs. These are from one test run, not a formal benchmark. The trained `scene-ai.bin` isn't committed. You make your own with the notebook (see below).
 
+**Retrieval (offline RAG):** before the model's answer is used, `web-app/scene-ai.js` embeds the sentence with MiniLM and finds the 3 closest entries in my design library (`web-app/my-examples.json` plus designs saved in the app, cosine similarity ≥ 0.55). Those neighbors fill in only the settings the model left at their defaults, so the AI picks up my own style as I save more designs. Everything runs on the phone.
+
 **Experiment, paused:** `ai/dataset/` holds a procedural pixel-art style engine and dataset builder (33 subjects × 15 hues × 7 expressions × 9 accessories, 32-color palette) for a future text-to-sprite generator.
 
 ## Tech stack
@@ -95,7 +97,7 @@ Results from a test training run: **96% fully correct on 30 hand-written test pr
 
 It advertises as `RAVE CLIP`. You can test it with any BLE app (such as nRF Connect) by writing an artist name to the artist characteristic.
 
-### 2. Run the web app
+### 2. Run the app
 
 The app is static files with no build step. Web Bluetooth needs HTTPS (or `localhost`):
 
@@ -104,7 +106,9 @@ cd web-app
 python -m http.server 8000      # then open http://localhost:8000 in Chrome
 ```
 
-To use it on a phone, host the `web-app` folder on any static host (Netlify, GitHub Pages…). On iPhone, open it in **Bluefy**, since Safari doesn't support Web Bluetooth. The first AI use downloads MiniLM (~23 MB). After that it's cached for offline use.
+**iPhone app:** `iphone-app/` wraps the same `web-app/` folder with Capacitor. `web-app/native-ble.js` maps the Web Bluetooth calls onto the native Bluetooth LE plugin, so `clip-ble.js` runs unchanged, and the app remembers the clip and reconnects on launch. `iphone-app/scripts/fetch-offline-ai.sh` packs transformers.js, its wasm engine and MiniLM into the app, so the AI never needs a network. `iphone-app/codemagic.yaml` builds it on a cloud Mac and ships it to TestFlight (no Mac needed).
+
+**Web:** host the `web-app` folder on any static host. On iPhone, open it in **Bluefy**, since Safari doesn't support Web Bluetooth. The first AI use downloads MiniLM (~23 MB). After that it's cached for offline use.
 
 Festival schedules go in `web-app/schedules/` (see `example-fest.json`), or users can upload a CSV in the app (`schedule-template.csv`).
 
@@ -129,9 +133,12 @@ festival_clip/          ESP32-S3 firmware (Arduino sketch)
   ai_look.h               v1 AI "look" renderer (characters + effects)
   scene_assets.h          generated: font + avatar sprites (RLE)
   sprites.h               generated: 24×24 character sprites
-web-app/                Phone app (PWA)
-  index.html, app.js      UI: Create / Festival / Clip tabs
-  clip-ble.js             Bluetooth protocol
+web-app/                The app (plain HTML/CSS/JS modules, no framework)
+  index.html, app.js      UI: splash + Home / Words / AI / Festival tabs
+  clip-ble.js             Bluetooth protocol: one shared connection, write queue, auto-reconnect
+  native-ble.js           Web Bluetooth shape on top of the native plugin (iPhone app)
+  ai-lib.js               loads the bundled offline AI in the app, or the CDN copy on the web
+  outfit.js               "what I'm wearing today" -> avatar outfit colors
   schedule.js             schedule parsing (JSON/CSV), current set, stage by GPS
   scene.js, scene-ui.js   scene format + pixel-exact preview + designer
   scene-ai.js             trained model inference in plain JS
@@ -143,16 +150,15 @@ ai/
   dataset/                pixel-art style engine (paused experiment)
   make_scene_assets.py    builds scene_assets.h + scene-assets.js
   make_sprites.py         builds sprites.h + sprites.js
+iphone-app/             Capacitor iOS project, offline-AI packing script, Codemagic → TestFlight build
 hardware/bunny-shell/   OpenSCAD + STL files for the clip shell
 docs/                   protocol spec, screenshots, previews
 ```
 
 ## Roadmap
 
-- **Retrieval for the scene AI (not built yet):** look up saved scenes and examples close to what you typed (MiniLM retrieval, fully offline) and use them to guide the scene model, so it picks up your own style over time.
 - Text-to-sprite generator trained on the `ai/dataset` style engine.
-- App Store app wrapping the same web app and Bluetooth protocol.
 
 <p>
-  <img src="docs/media/app-redesign-screens.png" width="720" alt="App screens">
+  <img src="docs/media/app-screens.png" width="900" alt="App screens">
 </p>

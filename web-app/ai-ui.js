@@ -3,8 +3,9 @@
 
 import { loadAI, design } from "./ai-designer.js";
 import { drawLook, toLine, fromLine } from "./looks.js";
-import { hasSceneAI, loadSceneAI, makeScene } from "./scene-ai.js";
+import { hasSceneAI, loadSceneAI, makeScene, setLibrary, loadExamples } from "./scene-ai.js";
 import { drawScene, sceneToLine, lineToScene } from "./scene.js";
+import { readOutfit, wear } from "./outfit.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,10 +40,10 @@ export function setupAI({ onSend, onSendScene, onEdit }) {
   function startLoading() {
     if (ready) return ready;
     status("Waking up the AI… (the first time it downloads about 23 MB)");
-    const loader = trained ? loadSceneAI : loadAI;
+    const loader = trained ? async (p) => { await loadSceneAI(p); status("Reading your past designs…"); await refreshLibrary(); } : loadAI;
     ready = loader((f) => status(`Downloading the AI: ${Math.round(f * 100)}%`))
-      .then(() => status(trained ? "Your trained AI is ready ✨ Runs on your phone, no signal needed."
-                                 : "AI ready ✨ Runs on your phone, no signal needed."))
+      .then(() => status(trained ? "Your trained AI is ready. Runs on your phone, no signal needed."
+                                 : "AI ready. Runs on your phone, no signal needed."))
       .catch((e) => {
         ready = null;
         status("Couldn't load the AI. Check your internet the first time, then try again.");
@@ -77,36 +78,60 @@ export function setupAI({ onSend, onSendScene, onEdit }) {
         const r = await makeScene(prompt);
         if (!r) return;
         const ms = Math.round(performance.now() - started);
-        show(sceneToLine(r.scene), prompt, explain(r), "scene");
-        status(`Made by your AI in ${ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s"} ✨`);
+        // Clothes in the sentence ("me dancing in a black tank top") dress mini-me for this scene.
+        let sc = r.scene, why = explain(r);
+        const o = readOutfit(prompt);
+        if (o?.said.length) {
+          sc = { ...sc, ot: o.ot, op: o.op, os: o.os, av: sc.av === "none" ? "smile" : sc.av };
+          why = [...why, "Outfit: " + o.said.join(", ")];
+        }
+        show(sceneToLine(sc), prompt, why, "scene");
+        status(`Made by your AI in ${ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s"}`);
         return;
       }
       const { recipe, why } = await design(prompt);
       const ms = Math.round(performance.now() - started);
       show(toLine(recipe), prompt, why);
-      status(`Made on your phone in ${ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s"} ✨`);
+      status(`Made on your phone in ${ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s"}`);
     } catch (e) {
       status("The AI got confused. Try different words.");
     }
   }
 
-  // What the trained AI decided, and how sure it was.
+  // Her library for retrieval: written examples + every AI scene she saved.
+  let examples = null;
+  async function refreshLibrary() {
+    if (!trained) return;
+    if (!examples) examples = await loadExamples();
+    const designs = load("scenes", []).filter((x) => x.prompt).map((x) => ({ line: x.line, label: x.prompt }));
+    const mine = [...designs, ...saved.filter((x) => x.kind === "scene")].map((x) => {
+      const set = lineToScene(x.line); delete set.t;
+      return { prompt: x.label, set, source: "saved" };
+    });
+    await setLibrary([...mine, ...examples]);
+  }
+
+  // What the trained AI decided, how sure it was, and which past designs it remembered.
   function explain(r) {
     const f = r.fields, pct = (k) => Math.round(f[k].sure * 100) + "%";
+    const lib = (...ks) => (ks.some((k) => f[k].from) ? " · remembered from you" : "");
     const s = r.scene;
-    return [
+    const hits = r.hits.length
+      ? [`Remembered: ${r.hits.map((h) => `"${h.prompt}" (${Math.round(h.sim * 100)}% similar${h.source === "saved" ? ", saved" : ""})`).join(", ")}`]
+      : ["Nothing similar in your past designs, so it's all the model"];
+    return [...hits,
       s.t ? `Words on your clip: "${s.t}"` : "No words picked out, so just the look",
-      `Effect: ${s.fx}, ${["slow", "medium", "fast"][s.sp - 1]} (${pct("fx")} sure)`,
-      `Letters: ${s.st}, #${s.fg} (${pct("fg")} sure)`,
-      `Background: ${s.bp}, #${s.bg} (${pct("bp")} sure)`,
-      s.av === "none" ? `Mini me: off (${pct("av")} sure)` : `Mini me: ${s.av}, ${s.hr} hair (${pct("av")} sure)`,
+      `Effect: ${s.fx}, ${["slow", "medium", "fast"][s.sp - 1]} (${pct("fx")} sure${lib("fx", "sp")})`,
+      `Letters: ${s.st}, #${s.fg} (${pct("fg")} sure${lib("st", "fg")})`,
+      `Background: ${s.bp}, #${s.bg} (${pct("bp")} sure${lib("bp", "bg")})`,
+      s.av === "none" ? `Mini me: off (${pct("av")} sure${lib("av")})` : `Mini me: ${s.av}, ${s.hr} hair (${pct("av")} sure${lib("av", "hr")})`,
     ];
   }
 
   // Animate the preview.
   function frame() {
     const t = (performance.now() - t0) / 1000;
-    if (current?.kind === "scene") drawScene(ctx, lineToScene(current.line), t);
+    if (current?.kind === "scene") drawScene(ctx, wear(lineToScene(current.line)), t);
     else if (current) drawLook(ctx, fromLine(current.line), t);
     requestAnimationFrame(frame);
   }
@@ -122,7 +147,7 @@ export function setupAI({ onSend, onSendScene, onEdit }) {
       b.addEventListener("click", () => { show(s.line, s.label, null, s.kind || "look"); status("One of your saved looks."); });
       b.addEventListener("contextmenu", (e) => {
         e.preventDefault();
-        if (confirm(`Remove "${s.label}"?`)) { saved.splice(i, 1); save("looks", saved); renderSaved(); }
+        if (confirm(`Remove "${s.label}"?`)) { saved.splice(i, 1); save("looks", saved); renderSaved(); refreshLibrary().catch(() => {}); }
       });
       let timer;
       b.addEventListener("touchstart", () => { timer = setTimeout(() => b.dispatchEvent(new Event("contextmenu")), 700); }, { passive: true });
@@ -156,18 +181,19 @@ export function setupAI({ onSend, onSendScene, onEdit }) {
   $("aiInput").addEventListener("focus", () => { startLoading().catch(() => {}); });
   $("aiSend").addEventListener("click", () => {
     if (!current) return;
-    if (current.kind === "scene") onSendScene(current.line, current.label);
+    if (current.kind === "scene") onSendScene(sceneToLine(wear(lineToScene(current.line))), current.label);
     else onSend(current.line, current.label);
   });
-  $("aiEdit").addEventListener("click", () => { if (current?.kind === "scene") onEdit(lineToScene(current.line)); });
+  $("aiEdit").addEventListener("click", () => { if (current?.kind === "scene") onEdit(lineToScene(current.line), current.label); });
   $("aiSave").addEventListener("click", () => {
     if (!current || saved.some((s) => s.line === current.line)) return;
     saved.unshift(current);
-    saved = saved.slice(0, 12);
+    saved = saved.slice(0, 40);
     save("looks", saved);
     renderSaved();
+    if (current.kind === "scene") { refreshLibrary().catch(() => {}); status("Saved. Your AI will remember this one for similar ideas."); }
   });
   renderSaved();
 
-  return { status };
+  return { status, refreshLibrary: () => refreshLibrary().catch(() => {}) };
 }

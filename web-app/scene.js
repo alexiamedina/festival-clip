@@ -3,15 +3,16 @@
 // festival_clip/scene.h and draws the exact same pixels. Change both together.
 //
 // A scene travels over Bluetooth as one line of key=value pairs:
-//   fx=invert;sp=2;st=shadow;fg=FFFFFF;ac=FF2FA0;bg=000000;b2=FF2FA0;bp=solid;av=none;hr=curly;t=ROZ
+//   fx=invert;sp=2;st=shadow;fg=FFFFFF;ac=FF2FA0;bg=000000;b2=FF2FA0;bp=solid;av=none;hr=curly;mp=auto;t=ROZ
 // (t, the text, always goes last.)
 
-import { FONT, AVATAR_W, AVATAR_H, AVATAR_NFRAMES, AVATAR_PALETTE, AVATAR_RLE_START, AVATAR_RLE, AVATAR_ANIMS } from "./scene-assets.js";
+import { FONT, AVATAR_W, AVATAR_H, AVATAR_NFRAMES, AVATAR_PALETTE, AVATAR_OUTFIT, AVATAR_SHADE, AVATAR_RLE_START, AVATAR_RLE, AVATAR_ANIMS } from "./scene-assets.js";
 
 export const SCREEN_W = 320, SCREEN_H = 170;
 export const EFFECTS = ["still", "scroll", "wave", "bounce", "invert", "rainbow", "glitch", "type", "pulse"];
 export const STYLES = ["plain", "shadow", "outline"];
-export const BACKGROUNDS = ["solid", "gradient", "checker", "stripes", "dots", "stars", "hearts", "sparkles", "rainbow"];
+export const BACKGROUNDS = ["solid", "gradient", "checker", "stripes", "dots", "stars", "hearts", "sparkles", "rainbow", "lesbian"];
+export const PLACES = ["auto", "left", "center", "right", "walk", "bounce"];
 export const MOVES = ["none", "smile", "teeth", "ooh", "grin", "chill", "dance1", "dance2", "dance3"];
 export const HAIRS = ["straight", "curly"];
 const OLD_MOVES = { idle: "smile", kiss: "ooh", dance: "dance1", jump: "dance2", squat: "dance3" };
@@ -21,7 +22,7 @@ const FLASH_HZ = [1, 2, 3];   // invert: never more than 3 flashes a second (sei
 
 export const DEFAULT_SCENE = {
   fx: "still", sp: 2, st: "shadow", fg: "FFFFFF", ac: "FF2FA0", bg: "1A0033", b2: "FF2FA0",
-  bp: "solid", av: "none", hr: "curly", t: "ROZ",
+  bp: "solid", av: "none", hr: "curly", mp: "auto", ot: "", op: "", os: "", t: "ROZ",
 };
 
 // ---------- scene <-> line ----------
@@ -37,6 +38,8 @@ export function cleanScene(s = {}) {
     bp: BACKGROUNDS.includes(s.bp) ? s.bp : d.bp,
     av: MOVES.includes(s.av) ? s.av : (OLD_MOVES[s.av] ?? d.av),
     hr: HAIRS.includes(s.hr) ? s.hr : d.hr,
+    mp: PLACES.includes(s.mp) ? s.mp : d.mp,
+    ot: hex(s.ot, ""), op: hex(s.op, ""), os: hex(s.os, ""),   // today's outfit ("" = her original)
     t: String(s.t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[Øø]/g, "O")
       .replace(/[^ -~]/g, "").replace(/[;|]/g, "").slice(0, MAX_TEXT),
   };
@@ -44,7 +47,8 @@ export function cleanScene(s = {}) {
 
 export function sceneToLine(s) {
   const c = cleanScene(s);
-  return `fx=${c.fx};sp=${c.sp};st=${c.st};fg=${c.fg};ac=${c.ac};bg=${c.bg};b2=${c.b2};bp=${c.bp};av=${c.av};hr=${c.hr};t=${c.t}`;
+  return `fx=${c.fx};sp=${c.sp};st=${c.st};fg=${c.fg};ac=${c.ac};bg=${c.bg};b2=${c.b2};bp=${c.bp};av=${c.av};hr=${c.hr};mp=${c.mp}` +
+    (c.ot ? `;ot=${c.ot}` : "") + (c.op ? `;op=${c.op}` : "") + (c.os ? `;os=${c.os}` : "") + `;t=${c.t}`;
 }
 
 export function lineToScene(line) {
@@ -97,18 +101,38 @@ export function drawScene(ctx, scene, t) {
     drawBackground(rect, s.bp, bg, b2, t, rate);
   }
 
-  // mini-me on the left, words on the right
+  // mini-me: left/right of the words, in the middle, or moving around (words behind her)
   let rx = 0, rw = SCREEN_W;
-  if (s.av !== "none") {
-    drawAvatar(rect, s, t, rate, 4, SCREEN_H - AVATAR_H * AV_SCALE - 2);
-    rx = 8 + AVATAR_W * AV_SCALE; rw = SCREEN_W - rx - 4;
+  const words = () => { if (s.t) drawWords(rect, s, t, rate, fg, ac, inverted ? fg : bg, rx, rw); };
+  if (s.av === "none") { words(); return; }
+  const aw = AVATAR_W * AV_SCALE, ah = AVATAR_H * AV_SCALE;
+  const mp = s.mp === "auto" ? (s.t ? "left" : "center") : s.mp;
+  let ax = 4, ay = SCREEN_H - ah - 2;
+  const spanX = SCREEN_W - aw - 8, spanY = SCREEN_H - ah - 4;
+  if (mp === "center") ax = Math.trunc((SCREEN_W - aw) / 2);
+  if (mp === "right") ax = SCREEN_W - aw - 4;
+  if (mp === "walk") ax = 4 + Math.floor(spanX - Math.abs(fmod(t * 40 * rate, 2 * spanX) - spanX));
+  if (mp === "bounce") {
+    ax = 4 + Math.floor(spanX - Math.abs(fmod(t * 47 * rate, 2 * spanX) - spanX));
+    ay = 2 + Math.floor(spanY - Math.abs(fmod(t * 29 * rate, 2 * spanY) - spanY));
   }
-  if (s.t) drawWords(rect, s, t, rate, fg, ac, inverted ? fg : bg, rx, rw);
+  if (mp === "left") { rx = aw + 8; rw = SCREEN_W - rx - 4; }
+  if (mp === "right") { rx = 4; rw = SCREEN_W - aw - 12; }
+  if (mp === "left" || mp === "right") { drawAvatar(rect, s, t, rate, ax, ay); words(); }
+  else { words(); drawAvatar(rect, s, t, rate, ax, ay); }
 }
 
 function drawBackground(rect, bp, bg, b2, t, rate) {
   if (bp === "gradient") {
     for (let k = 0; k < 10; k++) rect(0, k * 17, SCREEN_W, 17, lerp(bg, b2, k, 9));
+    return;
+  }
+  if (bp === "lesbian") {        // lesbian pride flag, 5 stripes, gently waving
+    const L = [0xD52D00, 0xFF9A56, 0xFFFFFF, 0xD362A4, 0xA30262];
+    for (let x = 0; x < SCREEN_W; x += 8) {
+      const wv = Math.round(Math.sin(t * 2.5 * rate + x * 0.03) * 4);
+      for (let k = 0; k < 5; k++) rect(x, k * 34 + wv - (k === 0 ? 8 : 0), 8, 34 + (k === 0 ? 8 : 0) + (k === 4 ? 8 : 0), L[k]);
+    }
     return;
   }
   if (bp === "rainbow") {
@@ -233,7 +257,20 @@ function drawWords(rect, s, t, rate, fg, ac, bg, rx, rw) {
 // ---------- mini-me ----------
 const AV_SCALE = 4;
 const AV_FPS = 9;   // her GIFs run at about 110 ms a frame
+// Today's outfit: same math as the clip's outfitColor()
+export function outfitColor(s, v) {
+  const reg = AVATAR_OUTFIT[v];
+  const tc = reg === 1 ? s.ot : reg === 2 ? s.op : reg === 3 ? s.os : "";
+  if (!tc) return AVATAR_PALETTE[v];
+  const n = parseInt(tc, 16), ch = [n >> 16, (n >> 8) & 255, n & 255];
+  const lt = (77 * ch[0] + 150 * ch[1] + 29 * ch[2]) >> 8;
+  let d = AVATAR_SHADE[v];
+  if (d < 0 && lt < 70) d = Math.trunc(d * lt / 70);
+  return ch.reduce((o, c) => o * 256 + Math.max(0, Math.min(255, c + d)), 0);
+}
+
 function drawAvatar(rect, s, t, rate, x, y) {
+  const pal = AVATAR_PALETTE.map((_, v) => outfitColor(s, v));
   const frame = Math.floor(t * AV_FPS * rate) % AVATAR_NFRAMES;
   const pic = AVATAR_ANIMS[HAIRS.indexOf(s.hr) * 8 + MOVES.indexOf(s.av) - 1][frame];
   let i = AVATAR_RLE_START[pic], c = 0, r = 0;
@@ -241,7 +278,7 @@ function drawAvatar(rect, s, t, rate, x, y) {
   while (i < end) {
     const n = AVATAR_RLE[i], v = AVATAR_RLE[i + 1];
     i += 2;
-    if (v) rect(x + c * AV_SCALE, y + r * AV_SCALE, n * AV_SCALE, AV_SCALE, AVATAR_PALETTE[v]);
+    if (v) rect(x + c * AV_SCALE, y + r * AV_SCALE, n * AV_SCALE, AV_SCALE, pal[v]);
     c += n;
     if (c >= AVATAR_W) { c = 0; r++; }
   }

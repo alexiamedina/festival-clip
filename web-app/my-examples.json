@@ -1,0 +1,616 @@
+[
+{
+"prompt": "me dancing and roz bouncing next to me",
+"set": {
+"av": "dance1",
+"fx": "bounce"
+}
+},
+{
+"prompt": "hi!! in cute pink and sparlkes",
+"set": {
+"fg": "FF9CC8",
+"bp": "sparkles",
+"st": "outline",
+"t": "hi!!"
+}
+},
+{
+"prompt": "me with curly hair gving a kiss face",
+"set": {
+"av": "ooh",
+"hr": "curly"
+}
+},
+{
+"prompt": "me smiling w straight hair",
+"set": {
+"av": "smile",
+"hr": "straight"
+}
+},
+{
+"prompt": "just me smiling",
+"set": {
+"av": "smile"
+}
+},
+{
+"prompt": "me with my bunny teeth out lol",
+"set": {
+"av": "teeth"
+}
+},
+{
+"prompt": "lil me showing my teeth",
+"set": {
+"av": "teeth"
+}
+},
+{
+"prompt": "me making a kissy face",
+"set": {
+"av": "ooh"
+}
+},
+{
+"prompt": "me blowing kisses with straight hair",
+"set": {
+"av": "ooh",
+"hr": "straight"
+}
+},
+{
+"prompt": "me going ooh",
+"set": {
+"av": "ooh"
+}
+},
+{
+"prompt": "me grinning so big",
+"set": {
+"av": "grin"
+}
+},
+{
+"prompt": "me being so happy",
+"set": {
+"av": "grin"
+}
+},
+{
+"prompt": "me just chillin",
+"set": {
+"av": "chill"
+}
+},
+{
+"prompt": "me lookin unbothered",
+"set": {
+"av": "chill"
+}
+},
+{
+"prompt": "chill me with curly hair",
+"set": {
+"av": "chill",
+"hr": "curly"
+}
+},
+{
+"prompt": "me dancing",
+"set": {
+"av": "dance1"
+}
+},
+{
+"prompt": "me dancing w my curls",
+"set": {
+"av": "dance1",
+"hr": "curly"
+}
+},
+{
+"prompt": "me doing dance 2",
+"set": {
+"av": "dance2"
+}
+},
+{
+"prompt": "me doing the second dance with straight hair",
+"set": {
+"av": "dance2",
+"hr": "straight"
+}
+},
+{
+"prompt": "me doing dance 3 fast",
+"set": {
+"av": "dance3",
+"sp": "3"
+}
+},
+{
+"prompt": "me jumping around",
+"set": {
+"av": "dance3"
+}
+},
+{
+"prompt": "me dancing slow",
+"set": {
+"av": "dance1",
+"sp": "1"
+}
+},
+{
+"prompt": "me shuffling",
+"set": {
+"av": "dance2"
+}
+},
+{
+"prompt": "me dancing and roz bouncing",
+"set": {
+"av": "dance1",
+"fx": "bounce"
+}
+},
+{
+"prompt": "me dancing next to ROZ",
+"set": {
+"av": "dance1"
+}
+},
+{
+"prompt": "ROZ with me dancing",
+"set": {
+"av": "dance1"
+}
+},
+{
+"prompt": "me grinning and PLUR",
+"set": {
+"av": "grin"
+}
+},
+{
+"prompt": "me saying hi",
+"set": {
+"av": "smile"
+}
+},
+{
+"prompt": "me saying HI!! with my teeth out",
+"set": {
+"av": "teeth"
+}
+},
+{
+"prompt": "me blowing a kiss and xoxo",
+"set": {
+"av": "ooh"
+}
+},
+{
+"prompt": "me doing dance 2 and FISHER in green",
+"set": {
+"av": "dance2",
+"fg": "8FE36B"
+}
+},
+{
+"prompt": "kiss face me with LOVE U",
+"set": {
+"av": "ooh"
+}
+},
+{
+"prompt": "me chillin and good vibes",
+"set": {
+"av": "chill"
+}
+},
+{
+"prompt": "show my name ALEXIA",
+"set": {}
+},
+{
+"prompt": "my name ALEXIA in pink",
+"set": {
+"fg": "FF9CC8"
+}
+},
+{
+"prompt": "put my name alexia",
+"set": {}
+},
+{
+"prompt": "write my name LEXI",
+"set": {}
+},
+{
+"prompt": "my name is ALEXIA",
+"set": {}
+},
+{
+"prompt": "my bestie's name MAYA",
+"set": {}
+},
+{
+"prompt": "roz",
+"set": {}
+},
+{
+"prompt": "ROZ invert colors fast",
+"set": {
+"fx": "invert",
+"sp": "3"
+}
+},
+{
+"prompt": "roz flashing",
+"set": {
+"fx": "invert"
+}
+},
+{
+"prompt": "roz bouncing",
+"set": {
+"fx": "bounce"
+}
+},
+{
+"prompt": "roz but make it cute",
+"set": {
+"fx": "bounce",
+"st": "outline",
+"fg": "FFFFFF",
+"ac": "FF2FA0",
+"bg": "FF9CC8",
+"bp": "hearts",
+"t": "roz"
+}
+},
+{
+"prompt": "roz glitchy and green",
+"set": {
+"fx": "glitch",
+"fg": "8FE36B",
+"bg": "000000"
+}
+},
+{
+"prompt": "ROZ in yellow on black flashing",
+"set": {
+"fx": "invert",
+"fg": "FFE14D",
+"bg": "000000"
+}
+},
+{
+"prompt": "i love roz with hearts",
+"set": {
+"bp": "hearts"
+}
+},
+{
+"prompt": "I LOVE ROZ in hot pink bubble letters",
+"set": {
+"fg": "FF2FA0",
+"st": "outline",
+"t": "I LOVE ROZ"
+}
+},
+{
+"prompt": "roz roz roz rainbow",
+"set": {
+"fx": "rainbow"
+}
+},
+{
+"prompt": "hi!! in cute pink",
+"set": {
+"fg": "FF9CC8",
+"st": "outline",
+"t": "hi!!"
+}
+},
+{
+"prompt": "hii in pink with sparkles",
+"set": {
+"fg": "FF9CC8",
+"bp": "sparkles"
+}
+},
+{
+"prompt": "plur in cute bubble letters",
+"set": {
+"st": "outline",
+"t": "plur"
+}
+},
+{
+"prompt": "xoxo with hearts everywhere",
+"set": {
+"bp": "hearts"
+}
+},
+{
+"prompt": "kandi kid in pastel pink",
+"set": {
+"fg": "FF9CC8"
+}
+},
+{
+"prompt": "cute pink hearts bg",
+"set": {
+"bp": "hearts",
+"b2": "FF9CC8"
+}
+},
+{
+"prompt": "sparkly purple bg",
+"set": {
+"bp": "sparkles",
+"bg": "A06BFF"
+}
+},
+{
+"prompt": "sparlkes on black",
+"set": {
+"bp": "sparkles",
+"bg": "000000"
+}
+},
+{
+"prompt": "lilac sparkles",
+"set": {
+"bp": "sparkles",
+"b2": "C9B5FF"
+}
+},
+{
+"prompt": "bestie in lavender with stars",
+"set": {
+"fg": "C9B5FF",
+"bp": "stars"
+}
+},
+{
+"prompt": "TECHNO glitchy fr",
+"set": {
+"fx": "glitch"
+}
+},
+{
+"prompt": "bass wavy and slow",
+"set": {
+"fx": "wave",
+"sp": "1"
+}
+},
+{
+"prompt": "drop it bouncin",
+"set": {
+"fx": "bounce"
+}
+},
+{
+"prompt": "rave in rainbow letters",
+"set": {
+"fx": "rainbow"
+}
+},
+{
+"prompt": "hydrate pulsing",
+"set": {
+"fx": "pulse"
+}
+},
+{
+"prompt": "free hugs typewriter",
+"set": {
+"fx": "type"
+}
+},
+{
+"prompt": "lets gooo scrolling fast",
+"set": {
+"fx": "scroll",
+"sp": "3"
+}
+},
+{
+"prompt": "SLAY flashing super fast",
+"set": {
+"fx": "invert",
+"sp": "3"
+}
+},
+{
+"prompt": "omg wiggly",
+"set": {
+"fx": "wave"
+}
+},
+{
+"prompt": "wubs glitch fast green",
+"set": {
+"fx": "glitch",
+"sp": "3",
+"fg": "8FE36B"
+}
+},
+{
+"prompt": "dom dolla scrollin",
+"set": {
+"fx": "scroll"
+}
+},
+{
+"prompt": "sara landry flashing on black",
+"set": {
+"fx": "invert",
+"bg": "000000"
+}
+},
+{
+"prompt": "john summit in orange on navy",
+"set": {
+"fg": "FF9A3C",
+"bg": "2F3A9E"
+}
+},
+{
+"prompt": "PLUR on a checkered bg",
+"set": {
+"bp": "checker"
+}
+},
+{
+"prompt": "peace with stripes",
+"set": {
+"bp": "stripes"
+}
+},
+{
+"prompt": "love on polka dots",
+"set": {
+"bp": "dots"
+}
+},
+{
+"prompt": "vibes with a rainbow background",
+"set": {
+"bp": "rainbow"
+}
+},
+{
+"prompt": "starry night sky with HI",
+"set": {
+"bp": "stars"
+}
+},
+{
+"prompt": "pink to purple gradient",
+"set": {
+"bp": "gradient",
+"bg": "FF9CC8",
+"b2": "A06BFF"
+}
+},
+{
+"prompt": "lavender gradient",
+"set": {
+"bp": "gradient",
+"bg": "C9B5FF"
+}
+},
+{
+"prompt": "baby blue bg with white text BASS",
+"set": {
+"bg": "5AA8FF",
+"fg": "FFFFFF"
+}
+},
+{
+"prompt": "trance in mint on black",
+"set": {
+"fg": "7DFFC8",
+"bg": "000000"
+}
+},
+{
+"prompt": "spooky vibes BOO",
+"set": {
+"fx": "glitch",
+"fg": "FF9A3C",
+"ac": "000000",
+"bg": "000000",
+"b2": "A06BFF",
+"bp": "stars"
+}
+},
+{
+"prompt": "cute PLUR",
+"set": {
+"fx": "bounce",
+"st": "outline",
+"fg": "FFFFFF",
+"ac": "FF2FA0",
+"bg": "FF9CC8",
+"b2": "FFFFFF",
+"bp": "hearts",
+"t": "PLUR"
+}
+},
+{
+"prompt": "galaxy vibes with me chilling",
+"set": {
+"fx": "pulse",
+"fg": "C9B5FF",
+"ac": "A06BFF",
+"bg": "1A0033",
+"b2": "FFFFFF",
+"bp": "stars",
+"av": "chill"
+}
+},
+{
+"prompt": "techno vibes HEADBANG",
+"set": {
+"fx": "glitch",
+"st": "plain",
+"fg": "7DFFC8",
+"ac": "FF2FA0",
+"bg": "000000",
+"b2": "2F3A9E",
+"bp": "stripes",
+"t": "HEADBANG"
+}
+},
+{
+"prompt": "me dancing and roz bouncing next to me in pink with sparkles",
+"set": {
+"av": "dance1",
+"fx": "bounce",
+"fg": "FF9CC8",
+"bp": "sparkles"
+}
+},
+{
+"prompt": "me with curly hair giving a kiss face and xoxo on hearts",
+"set": {
+"av": "ooh",
+"hr": "curly",
+"bp": "hearts"
+}
+},
+{
+"prompt": "hi!! in cute pink and sparkles with me smiling",
+"set": {
+"fg": "FF9CC8",
+"bp": "sparkles",
+"st": "outline",
+"av": "smile",
+"t": "hi!!"
+}
+},
+{
+"prompt": "me doing dance 3 and TECHNO glitchy on black",
+"set": {
+"av": "dance3",
+"fx": "glitch",
+"bg": "000000"
+}
+},
+{
+"prompt": "roz flashing fast and me grinning",
+"set": {
+"fx": "invert",
+"sp": "3",
+"av": "grin"
+}
+}
+]

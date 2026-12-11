@@ -1,6 +1,9 @@
 // Talks to the bunny clip over Bluetooth.
 // Matches PROTOCOL.md. Kept separate from the screens so a real
 // App Store app later can swap just this file.
+//
+// One Clip is shared by every part of the app (Home, Words, AI, Festival),
+// so the connection is never dropped when you switch sections.
 
 const SERVICE_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000001";
 const ARTIST_UUID  = "f3a1c0de-5a7e-4b1d-9c00-000000000002";
@@ -8,12 +11,31 @@ const SCHEDULE_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000003";
 const AI_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000004";
 const SCENE_UUID = "f3a1c0de-5a7e-4b1d-9c00-000000000005";
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// iPhone Bluetooth calls can hang forever when the clip is out of reach.
+function withTimeout(p, ms, what) {
+  return Promise.race([p, sleep(ms).then(() => { throw new Error(what + " timed out"); })]);
+}
+
 export class Clip {
   constructor() {
     this.device = null;
-    this.artistChar = null;
-    this.onStatus = () => {};   // ("connected" | "connecting" | "disconnected", name)
-    this.onReady = async () => {};  // called after every (re)connect, to resend state
+    this.artistChar = this.scheduleChar = this.aiChar = this.sceneChar = null;
+    this._status = [];      // listeners: (state, name) with state "connected" | "connecting" | "disconnected"
+    this._ready = [];       // listeners: async () after every (re)connect, to resend state
+    this._queue = Promise.resolve();   // Bluetooth allows one write at a time
+    this._gen = 0;          // bumps on every new connection, so old retry loops stop
+    this.state = "disconnected";
+    // Let go of the clip cleanly if the page closes, so it shows up again right away.
+    addEventListener("pagehide", () => { try { this.device?.gatt.disconnect(); } catch (e) {} });
+  }
+
+  // Older code set these directly; now each one adds a listener.
+  set onStatus(fn) { this._status.push(fn); }
+  set onReady(fn) { this._ready.push(fn); }
+  _setStatus(state, name) {
+    this.state = state;
+    for (const fn of this._status) { try { fn(state, name); } catch (e) { console.error(e); } }
   }
 
   static supported() {
@@ -26,55 +48,103 @@ export class Clip {
 
   // Opens the phone's "pick a device" list. Must be called from a tap.
   async connect() {
-    this.device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [SERVICE_UUID] }],
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE_UUID] }, { name: "RAVE CLIP" }],
+      optionalServices: [SERVICE_UUID],
     });
-    this.device.addEventListener("gattserverdisconnected", () => this._lost());
-    await this._attach();
+    if (this.device && this.device !== device) {
+      this._manual = true;
+      try { this.device.gatt.disconnect(); } catch (e) {}
+    }
+    if (this.device !== device) {
+      device.addEventListener("gattserverdisconnected", () => this._lost(device));
+    }
+    this.device = device;
+    this._manual = false;
+    const gen = ++this._gen;
+    // The first try right after picking often fails on iPhone. Try a few times.
+    let err;
+    for (let i = 0; i < 3; i++) {
+      try { await this._attach(gen); return; }
+      catch (e) { err = e; if (gen !== this._gen) return; await sleep(600 * (i + 1)); }
+    }
+    this._setStatus("disconnected");
+    throw err;
   }
 
-  async _attach() {
-    this.onStatus("connecting", this.device.name);
-    const server = await this.device.gatt.connect();
-    const service = await server.getPrimaryService(SERVICE_UUID);
-    this.artistChar = await service.getCharacteristic(ARTIST_UUID);
-    try { this.scheduleChar = await service.getCharacteristic(SCHEDULE_UUID); }
-    catch (e) { this.scheduleChar = null; }   // clip still has the step 1 code
-    try { this.aiChar = await service.getCharacteristic(AI_UUID); }
-    catch (e) { this.aiChar = null; }         // clip doesn't have the AI code yet
-    try { this.sceneChar = await service.getCharacteristic(SCENE_UUID); }
-    catch (e) { this.sceneChar = null; }      // clip doesn't have the scene code yet
-    this.onStatus("connected", this.device.name);
-    await this.onReady();
+  // Reconnect to the clip you used last time, without the picker (iPhone app).
+  async reconnectSaved() {
+    if (!navigator.bluetooth?.getDevices || this.connected) return false;
+    try {
+      const [device] = await navigator.bluetooth.getDevices();
+      if (!device) return false;
+      if (this.device !== device) device.addEventListener("gattserverdisconnected", () => this._lost(device));
+      this.device = device; this._manual = false;
+      await this._attach(++this._gen);
+      return true;
+    } catch (e) { this._setStatus("disconnected"); return false; }
+  }
+
+  async _attach(gen) {
+    this._setStatus("connecting", this.device.name);
+    this.artistChar = null;
+    this._queue = Promise.resolve();
+    const server = this.device.gatt.connected
+      ? this.device.gatt
+      : await withTimeout(this.device.gatt.connect(), 10000, "connect");
+    const service = await withTimeout(server.getPrimaryService(SERVICE_UUID), 8000, "service");
+    const chars = {};
+    // Ask for all of them at once (faster, and one call is less likely to fail).
+    try {
+      for (const c of await withTimeout(service.getCharacteristics(), 8000, "characteristics")) chars[c.uuid] = c;
+    } catch (e) {
+      chars[ARTIST_UUID] = await service.getCharacteristic(ARTIST_UUID);
+      for (const u of [SCHEDULE_UUID, AI_UUID, SCENE_UUID]) {
+        try { chars[u] = await service.getCharacteristic(u); } catch (e2) { /* older clip code */ }
+      }
+    }
+    if (gen !== this._gen) return;
+    if (!chars[ARTIST_UUID]) throw new Error("not a rave clip");
+    this.scheduleChar = chars[SCHEDULE_UUID] || null;
+    this.aiChar = chars[AI_UUID] || null;
+    this.sceneChar = chars[SCENE_UUID] || null;
+    this.artistChar = chars[ARTIST_UUID];
+    this._setStatus("connected", this.device.name);
+    for (const fn of this._ready) { try { await fn(); } catch (e) { console.error(e); } }
   }
 
   // If the clip drops out (walked too far, crowd), keep trying to come back.
-  async _lost() {
+  async _lost(device) {
+    if (device !== this.device) return;
     this.artistChar = null;
-    if (!this.device || this._manualDisconnect) {
-      this._manualDisconnect = false;
-      this.onStatus("disconnected");
-      return;
+    if (this._manual) { this._manual = false; this._setStatus("disconnected"); return; }
+    const gen = ++this._gen;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      this._setStatus("connecting", device.name);
+      await sleep(Math.min(800 * 2 ** attempt, 10000));
+      if (gen !== this._gen || this._manual) return;
+      try { await this._attach(gen); return; } catch (e) { /* try again */ }
     }
-    for (let attempt = 0; attempt < 20; attempt++) {
-      this.onStatus("connecting", this.device.name);
-      await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** attempt, 15000)));
-      try { await this._attach(); return; } catch (e) { /* try again */ }
-    }
-    this.onStatus("disconnected");
+    if (gen === this._gen) this._setStatus("disconnected");
   }
 
   disconnect() {
-    this._manualDisconnect = true;
+    this._manual = true;
+    this._gen++;
+    this.artistChar = null;
     if (this.device && this.device.gatt.connected) this.device.gatt.disconnect();
-    else this.onStatus("disconnected");
+    else { this._manual = false; this._setStatus("disconnected"); }
   }
 
-  async _write(c, text, max = 120) {
+  // Every write goes through one line, so two parts of the app never
+  // talk over each other ("GATT operation already in progress").
+  _write(c, text, max = 120) {
     let bytes = new TextEncoder().encode(text);
     if (bytes.length > max) bytes = bytes.slice(0, max);
-    if (c.writeValueWithResponse) await c.writeValueWithResponse(bytes);
-    else await c.writeValue(bytes);
+    const job = this._queue.then(() => withTimeout(
+      c.writeValueWithResponse ? c.writeValueWithResponse(bytes) : c.writeValue(bytes), 5000, "write"));
+    this._queue = job.catch(() => {});
+    return job;
   }
 
   // Send an artist name. "" or "-" = no artist (bunny face).

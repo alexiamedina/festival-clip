@@ -1,3 +1,4 @@
+import { loadLib } from "./ai-lib.js";
 // Alexia's own trained AI: a sentence in, a whole clip scene out.
 //
 //   "ROZ invert colors fast"  ->  fx=invert;sp=3;...;t=ROZ
@@ -27,7 +28,7 @@ export async function hasSceneAI() {
 export async function loadSceneAI(onProgress = () => {}) {
   if (!net) net = parseWeights(await (await fetch(WEIGHTS)).arrayBuffer());
   if (!mini) {
-    const lib = await import(LIB);
+    const lib = await loadLib();
     const files = {};
     // "wasm" = the safe mode that worked on Alexia's iPhone without reloading.
     const pipe = await lib.pipeline("feature-extraction", MODEL, {
@@ -79,7 +80,12 @@ async function wordVectors(words) {
   const big = (a) => new Tensor("int64", BigInt64Array.from(a.map((v) => BigInt(v))), [1, T]);
   const out = await model({ input_ids: big(ids), attention_mask: big(ids.map(() => 1)), token_type_ids: big(ids.map(() => 0)) });
   const h = out.last_hidden_state.data, D = 384;
-  return first.map((i) => h.slice(i * D, (i + 1) * D));
+  // the whole sentence's meaning too (mean of all pieces, like MiniLM's own sentence vectors), for retrieval
+  const sent = new Float32Array(D);
+  for (let t = 0; t < T; t++) for (let k = 0; k < D; k++) sent[k] += h[t * D + k] / T;
+  const len = Math.hypot(...sent) || 1;
+  for (let k = 0; k < D; k++) sent[k] /= len;
+  return { words: first.map((i) => h.slice(i * D, (i + 1) * D)), sent };
 }
 
 // ---------- step 2: her model (same math as scene_model.py) ----------
@@ -143,7 +149,7 @@ function runNet(vecs) {
     const logits = linear([pooled], W[`heads.${fi}.weight`], W[`heads.${fi}.bias`], D, choices.length)[0];
     const pr = softmax(Array.from(logits));
     const best = pr.indexOf(Math.max(...pr));
-    fields[f] = { value: choices[best], sure: pr[best], listened: a };
+    fields[f] = { value: choices[best], sure: pr[best], probs: pr, listened: a };
   });
   return { tag, fields };
 }
@@ -151,16 +157,97 @@ function runNet(vecs) {
 // ---------- the main thing ----------
 const cleanWord = (w) => w.replace(/^["“”‘’]+|["“”‘’]+$/g, "").replace(/,$/, "").replace(/^'+|'+$/g, "") || w;
 
-// Returns { scene, words, shown, fields } — fields say how sure the AI was about each setting.
-export async function makeScene(prompt) {
+// ---------- retrieval: her own past designs guide new ones (all on the phone) ----------
+// The library = her written examples (my-examples.json) + every AI scene she saves.
+// For a new sentence we find the most similar entries by meaning (cosine of MiniLM
+// sentence vectors) and let them vote on each setting. The vote is added to the
+// model's own scores (log-probabilities), so words she typed still win, and the
+// library decides what she didn't say (her usual colors, letters, background...).
+const LIB_KEY = "raveclip.ragvec.v1";
+let library = [];        // [{ prompt, set: {field: value}, source }]
+let libVecs = new Map(); // prompt -> Float32Array
+export const RAG = { k: 3, minSim: 0.55 };
+
+function loadVecCache() {
+  try { const o = JSON.parse(localStorage.getItem(LIB_KEY) || "{}"); for (const [k, v] of Object.entries(o)) libVecs.set(k, Float32Array.from(v)); } catch (e) {}
+}
+function saveVecCache() {
+  try { const o = {}; for (const [k, v] of libVecs) o[k] = Array.from(v, (x) => +x.toFixed(4)); localStorage.setItem(LIB_KEY, JSON.stringify(o)); } catch (e) {}
+}
+
+// entries: [{ prompt, set, source }] (saved scenes pass their full scene as set)
+export async function setLibrary(entries) {
+  if (!libVecs.size) loadVecCache();
+  library = entries.filter((e) => e.prompt && e.set);
+  let added = false;
+  for (const e of library) {
+    if (!libVecs.has(e.prompt)) {
+      const words = e.prompt.trim().split(/\s+/).slice(0, net.max_words);
+      libVecs.set(e.prompt, (await wordVectors(words)).sent); added = true;
+    }
+  }
+  if (added) saveVecCache();
+  return library.length;
+}
+
+export async function loadExamples(url = "my-examples.json") {
+  try { return (await (await fetch(url)).json()).map((e) => ({ ...e, source: "example" })); }
+  catch (e) { return []; }
+}
+
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+
+function retrieve(sent, prompt) {
+  return library
+    .map((e) => ({ ...e, sim: dot(sent, libVecs.get(e.prompt)) }))
+    .filter((e) => e.sim >= RAG.minSim)
+    .sort((a, b) => b.sim - a.sim)
+    .slice(0, RAG.k);
+}
+
+// What the model picks when a sentence doesn't mention a setting (from training).
+const UNSAID = { fx: "still", sp: "2", st: "shadow", bp: "solid", av: "none", hr: "curly",
+  fg: "FFFFFF", ac: "FF2FA0", bg: "1A0033", b2: "FF9CC8" };
+
+// Settings you typed stay as the model read them. Settings you didn't mention
+// (the model fell back to its default) are filled in by a similarity-weighted vote
+// of your closest past designs.
+function augment(fields, hits) {
+  const out = {};
+  for (const [f, r] of Object.entries(fields)) {
+    out[f] = { ...r, from: null };
+    if (r.value !== UNSAID[f]) continue;
+    const choices = net.choices[f];
+    const votes = new Float32Array(choices.length); let total = 0;
+    let changed = 0;
+    for (const h of hits) {
+      // a design she saved herself counts 3x more than a written example
+      const w = ((h.sim - RAG.minSim) / (1 - RAG.minSim) + 0.05) * (h.source === "saved" ? 3 : 1);
+      const v = h.set[f];
+      const i = v == null ? choices.indexOf(r.value) : choices.indexOf(String(v));   // didn't set it = votes to keep
+      if (i >= 0) { votes[i] += w; total += w; if (v != null) changed++; }
+    }
+    if (!changed) continue;
+    const best = votes.indexOf(Math.max(...votes));
+    if (choices[best] !== r.value) out[f] = { value: choices[best], sure: votes[best] / total, from: "library" };
+  }
+  return out;
+}
+
+// Returns { scene, words, shown, fields, hits }. fields say how sure the AI was and
+// which settings came from her library; hits are the past designs it remembered.
+export async function makeScene(prompt, { useLibrary = true } = {}) {
   if (!net || !mini) throw new Error("Call loadSceneAI() first");
   const words = prompt.trim().split(/\s+/).filter(Boolean).slice(0, net.max_words);
   if (!words.length) return null;
-  const out = runNet(await wordVectors(words));
+  const vec = await wordVectors(words);
+  const out = runNet(vec.words);
   const shown = out.tag.map((v) => v > 0);
-  const raw = Object.fromEntries(Object.entries(out.fields).map(([f, r]) => [f, r.value]));
+  const hits = useLibrary ? retrieve(vec.sent, prompt) : [];
+  const fields = hits.length ? augment(out.fields, hits) : out.fields;
+  const raw = Object.fromEntries(Object.entries(fields).map(([f, r]) => [f, r.value]));
   raw.t = words.filter((w, i) => shown[i]).map(cleanWord).join(" ");
-  return { scene: cleanScene(raw), words, shown, fields: out.fields };
+  return { scene: cleanScene(raw), words, shown, fields, hits };
 }
 
 // For tests: run step 2 on word vectors made elsewhere.

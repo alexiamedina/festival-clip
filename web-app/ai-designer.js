@@ -1,3 +1,4 @@
+import { loadLib } from "./ai-lib.js";
 // The on-phone AI: turns words like "pink bunny with hearts" into a recipe.
 //
 // How it works: a small language model (all-MiniLM-L6-v2, about 23 MB)
@@ -93,7 +94,7 @@ const cache = new Map();   // text -> meaning numbers, so each label is only wor
 // onProgress(fraction 0..1) is called while downloading the first time.
 export async function loadAI(onProgress = () => {}) {
   if (embedder) return embedder;
-  const { pipeline } = await import(LIB);
+  const { pipeline } = await loadLib();
   const files = {};
   // "wasm" = the safe mode that worked on Alexia's iPhone without reloading.
   const pipe = await pipeline("feature-extraction", MODEL, {
