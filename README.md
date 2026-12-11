@@ -10,10 +10,8 @@ It knows who's playing, shows whatever you type, and works with no signal. No cl
 ## On the clip
 
 <p>
-  <img src="docs/media/bunny-face-preview.gif" height="170" alt="Idle bunny face on the clip">
-  <img src="docs/media/scenes-preview.gif" height="170" alt="Text scenes on the clip">
-  <img src="docs/media/ai-looks-preview.gif" height="170" alt="AI-generated looks">
-  <img src="docs/media/mini-you-on-clip.gif" height="170" alt="Pixel avatar dancing next to text">
+  <img src="docs/media/bunny-face-preview.gif" height="190" alt="Idle bunny face on the clip">
+  <img src="docs/media/scenes-preview.gif" height="190" alt="Text scenes on the clip, with my pixel avatar">
 </p>
 
 - **Follows the lineup.** Load a festival schedule and the clip switches to each artist's look as their set starts, on its own, even with your phone locked in your pocket.
